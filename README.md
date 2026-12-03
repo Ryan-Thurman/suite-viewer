@@ -60,7 +60,8 @@ Give the canvas a parent with a height. Run `pnpm dev` for a demo page with a sy
 
 A node with `kind: "more"` and `moreOf: [ids]` is a "+N more" pseudo-node: while unexpanded, `GraphCanvas`
 leaves the listed nodes out of the layout and re-routes their edges to it; clicking it (or Enter/Space)
-expands them and calls `onExpandMore`. `title` overrides the "+N more" label.
+expands them and calls `onExpandMore`. `title` overrides the "+N more" label. N counts the known ids in `moreOf`; a more node with none is dropped.
+Like collapsed groups, the expanded set resets when the `model` object identity changes, so keep `model` stable.
 
 `GraphCanvas` also takes `highlightIds` (everything else, and edges without both ends in the set, get the
 class `vw-dim`; frames stay lit if a descendant is highlighted) and `nodeClassName(node)` for state classes.

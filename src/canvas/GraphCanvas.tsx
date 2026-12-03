@@ -22,6 +22,10 @@ import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
 const nodeTypes = { card: CardNode, frame: FrameNode, more: MoreNode };
 
 export interface GraphCanvasProps {
+  /**
+   * Keep this referentially stable: when the object identity changes, the collapsed groups and
+   * the expanded "+N more" nodes reset to the model's defaults.
+   */
   model: ViewModel;
   /** "elk": layered ELK; "band": banded DAG grid; "preset": use node.position and node.size. */
   layout?: "elk" | "band" | "preset";
@@ -200,8 +204,10 @@ function Inner({
           const el = (ev.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
           const node = nodes.find((n) => n.id === el?.dataset.id);
           const vnode = (node?.data as Partial<CardData> | undefined)?.node;
-          if (vnode?.kind === "more") expandMore(vnode);
-          else if (vnode) onOpen?.(vnode);
+          if (vnode?.kind === "more") {
+            ev.preventDefault();
+            expandMore(vnode);
+          } else if (vnode) onOpen?.(vnode);
         }}
         proOptions={{ hideAttribution: true }}
       >

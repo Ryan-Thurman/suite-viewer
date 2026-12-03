@@ -50,4 +50,21 @@ describe("applyMoreNodes", () => {
     const plain = { ...model, nodes: model.nodes.slice(0, 5) };
     expect(applyMoreNodes(plain, new Set())).toBe(plain);
   });
+
+  it("records the real member count and drops more nodes with no known members", () => {
+    const r = applyMoreNodes(model, new Set());
+    expect(r.nodes.find((n) => n.id === "more")?.moreOf).toEqual(["g", "b"]);
+    const empty: ViewModel = {
+      ...model,
+      nodes: [
+        ...model.nodes.filter((n) => n.id !== "more"),
+        { id: "m0", kind: "more", title: "", moreOf: ["nope"] },
+        { id: "m1", kind: "more", title: "" },
+      ],
+      edges: [{ id: "x", source: "root", target: "m0" }],
+    };
+    const e = applyMoreNodes(empty, new Set());
+    expect(e.nodes.map((n) => n.id)).toEqual(["root", "g", "a", "b", "c"]);
+    expect(e.edges).toEqual([]);
+  });
 });

@@ -175,4 +175,20 @@ describe("GraphCanvas more node", () => {
     expect(expandedNode).toBe("more");
     expect(selected).toBe(0);
   });
+
+  it.each(["Enter", " "])("expands on key %j without calling onOpen", async (key) => {
+    let opened = 0;
+    const { container, getByText, queryByText } = render(
+      <div style={{ width: 800, height: 600 }}>
+        <GraphCanvas model={model} layout="band" minimap={false} onOpen={() => opened++} />
+      </div>,
+    );
+    await waitFor(() => expect(getByText("+2 more")).not.toBeNull());
+    const el = getByText("+2 more").closest(".react-flow__node") as HTMLElement;
+    const ev = fireEvent.keyDown(el, { key });
+    expect(ev).toBe(false); // preventDefault was called
+    await waitFor(() => expect(queryByText("Member One")).not.toBeNull());
+    expect(container.querySelector(".vw-more")).toBeNull();
+    expect(opened).toBe(0);
+  });
 });

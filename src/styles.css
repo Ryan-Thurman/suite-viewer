@@ -193,7 +193,7 @@
   cursor: pointer;
 }
 .vw-more:hover,
-.vw-more:focus-visible {
+.vw-root .react-flow__node:focus-visible > .vw-more {
   color: var(--vw-text-strong);
   border-color: var(--vw-accent);
   outline: none;

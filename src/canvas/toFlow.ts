@@ -1,6 +1,6 @@
 import { type Edge, MarkerType, type Node } from "@xyflow/react";
 import type { LaneBox, LayoutResult } from "../layout/types";
-import type { Tone, ViewModel, VLane, VNode } from "../model/types";
+import type { Tone, VEdge, ViewModel, VLane, VNode } from "../model/types";
 
 export interface CardData extends Record<string, unknown> {
   node: VNode;
@@ -63,6 +63,30 @@ function laneNode(box: LaneBox, index: number, direction: "DOWN" | "RIGHT"): Nod
   };
 }
 
+const markerType = (e: VEdge) => (e.arrow === "open" ? MarkerType.Arrow : MarkerType.ArrowClosed);
+
+/** Dash patterns and dimming live in CSS (styles.css), keyed off these classes. */
+const edgeClassName = (e: VEdge) =>
+  ["vw-edge", e.style && e.style !== "solid" && `vw-edge-${e.style}`, e.dimmed && "vw-dim"]
+    .filter(Boolean)
+    .join(" ");
+
+/**
+ * The single place that decides whether an edge label is visible. `hovered`
+ * means an endpoint of the edge is hovered; it reveals labels in "hover" mode.
+ * Canvas mode "none" always hides; per-edge `labelVisibility: "always"` wins
+ * over "hover".
+ */
+export function resolveEdgeLabel(
+  edge: VEdge,
+  mode: NonNullable<ToFlowOptions["edgeLabels"]> | undefined,
+  hovered = false,
+): string | undefined {
+  if (mode === "none") return undefined;
+  if (mode === "all" || edge.labelVisibility === "always" || hovered) return edge.label;
+  return undefined;
+}
+
 /**
  * Converts a view model plus a layout into React Flow nodes and edges. Nodes
  * without a position in the layout (children of a collapsed group, or outside
@@ -106,6 +130,8 @@ export function modelToFlow(
         type: "frame",
         zIndex: -1,
         selectable: false,
+        // Only cards are Tab stops; the frame's collapse toggle is a real button and stays reachable.
+        focusable: false,
         data: {
           node: n,
           childCount: childCount.get(n.id) ?? 0,
@@ -118,6 +144,8 @@ export function modelToFlow(
       nodes.push({
         ...base,
         type: "card",
+        ariaRole: "button",
+        ariaLabel: n.subtitle ? `${n.title}, ${n.subtitle}` : n.title,
         data: { node: n, color, vertical: direction !== "RIGHT" } satisfies CardData,
       });
     }
@@ -129,22 +157,19 @@ export function modelToFlow(
       id: e.id,
       source: e.source,
       target: e.target,
-      label: options.edgeLabels === "all" ? e.label : undefined,
+      label: resolveEdgeLabel(e, options.edgeLabels),
+      labelBgPadding: [6, 3],
+      labelBgBorderRadius: 4,
       data: { edge: e, label: e.label },
-      className: e.style && e.style !== "solid" ? `vw-edge-${e.style}` : undefined,
+      className: edgeClassName(e),
       style: {
         stroke: toneVar(e.tone),
         strokeWidth: e.weight ? 1 + Math.min(3, Math.log2(1 + e.weight) / 2) : 1.5,
-        strokeDasharray: e.style === "dashed" ? "6 4" : e.style === "dotted" ? "2 4" : undefined,
       },
       markerEnd:
-        e.direction === "none"
-          ? undefined
-          : { type: MarkerType.ArrowClosed, color: toneVar(e.tone) },
+        e.direction === "none" ? undefined : { type: markerType(e), color: toneVar(e.tone) },
       markerStart:
-        e.direction === "both"
-          ? { type: MarkerType.ArrowClosed, color: toneVar(e.tone) }
-          : undefined,
+        e.direction === "both" ? { type: markerType(e), color: toneVar(e.tone) } : undefined,
     }));
 
   return { nodes, edges };

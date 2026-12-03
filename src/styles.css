@@ -48,10 +48,16 @@
   width: 4px;
   background: var(--vw-node-accent);
 }
-.vw-card[data-selected="true"],
-.vw-card:focus-visible {
+.vw-card[data-selected="true"] {
   outline: 2px solid var(--vw-accent);
   outline-offset: 1px;
+}
+/* React Flow focuses the node wrapper, not .vw-card, so the ring lives on the wrapper. */
+.vw-root .react-flow__node:focus-visible {
+  outline: 2px solid var(--vw-focus-ring, var(--vw-accent));
+  outline-offset: 3px;
+  border-radius: var(--vw-radius);
+  box-shadow: none;
 }
 .vw-card[data-tone="good"] {
   --vw-node-accent: var(--vw-tone-good);
@@ -218,4 +224,24 @@
   font-size: var(--vw-font-size-caption);
   font-weight: 400;
   color: var(--vw-muted);
+}
+/* Edge styles: dash patterns, labels and the dimmed state come from theme variables. */
+.vw-root .react-flow__edge.vw-edge-dashed .react-flow__edge-path {
+  stroke-dasharray: var(--vw-edge-dash);
+}
+.vw-root .react-flow__edge.vw-edge-dotted .react-flow__edge-path {
+  stroke-dasharray: var(--vw-edge-dot);
+  stroke-linecap: round;
+}
+.vw-root .react-flow__edge-textbg {
+  fill: var(--vw-edge-label-bg);
+  stroke: var(--vw-edge-label-border);
+  stroke-width: 1;
+}
+.vw-root .react-flow__edge-text {
+  fill: var(--vw-edge-label-text);
+  font-size: var(--vw-font-size-caption);
+}
+.vw-root .react-flow__edge.vw-dim {
+  opacity: var(--vw-dim-opacity);
 }

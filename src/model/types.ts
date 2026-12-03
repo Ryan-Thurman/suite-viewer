@@ -87,6 +87,16 @@ export interface VEdge {
   tone?: Tone;
   style?: "solid" | "dashed" | "dotted";
   direction?: "forward" | "both" | "none";
+  /** Arrowhead shape for the ends `direction` marks: filled (default) or open chevron. */
+  arrow?: "closed" | "open";
+  /**
+   * Per-edge label override. "always" shows the label even when the canvas
+   * `edgeLabels` is "hover"; "hover" (default) follows the canvas mode. The
+   * canvas mode "none" hides every label regardless.
+   */
+  labelVisibility?: "always" | "hover";
+  /** Renders the edge faded (class `vw-dim`, opacity `--vw-dim-opacity`), label included. */
+  dimmed?: boolean;
   /** Pre-routed polyline. */
   points?: { x: number; y: number }[];
   status?: VStatus;

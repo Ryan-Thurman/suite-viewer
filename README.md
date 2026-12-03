@@ -48,6 +48,10 @@ const model: ViewModel = {
 
 Give the canvas a parent with a height. Run `pnpm dev` for a demo page with a synthetic model.
 
+Keyboard: Tab moves between cards in reading order (row by row for `DOWN`, column by column for `RIGHT`;
+override with `tabOrder={(a, b) => number}`), Enter or Space calls `onOpen`, and the focus ring color is
+`--vw-focus-ring`. Off-screen cards are panned into view as you Tab.
+
 ### View model
 
 `ViewModel` is `{ version: 1, id, nodes, edges, groups?, legend?, layout?, meta? }`, all serializable.

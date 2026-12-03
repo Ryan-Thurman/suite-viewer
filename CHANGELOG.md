@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Keyboard: nodes are Tab stops in reading order (`tabOrder` prop, `sortForTabOrder`), off-screen nodes are panned to and focused, Enter or Space opens, cards expose `role="button"`, a name and `aria-pressed`, and focus shows a `--vw-focus-ring` ring.
+
 ## 0.1.0
 
 First version.

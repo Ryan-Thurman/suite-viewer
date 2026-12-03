@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`bandLayout > is a stable snapshot 1`] = `
+[
+  "app:286,0,240x132",
+  "cli:572,0,240x132",
+  "queue:858,0,240x132",
+  "api:572,256,240x132",
+  "search:143,512,240x132",
+  "billing:429,512,240x132",
+  "auth:715,512,240x132",
+  "jobs:1001,512,240x132",
+  "db:429,768,240x132",
+  "cache:715,768,240x132",
+  "log:572,1024,240x132",
+  "util-c:0,1280,240x132",
+  "util-i:286,1280,240x132",
+  "util-h:572,1280,240x132",
+  "util-g:858,1280,240x132",
+  "util-a:1144,1280,240x132",
+  "util-b:143,1496,240x132",
+  "util-f:429,1496,240x132",
+  "util-d:715,1496,240x132",
+  "util-e:1001,1496,240x132",
+]
+`;

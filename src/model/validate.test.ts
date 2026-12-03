@@ -23,4 +23,21 @@ describe("validateViewModel", () => {
     expect(msgs).toContain('duplicate id "a"');
     expect(msgs).toContain("a node cannot be its own parent");
   });
+  it("reports bad lanes", () => {
+    const base = { version: 1, id: "x", nodes: [], edges: [] };
+    expect(validateViewModel({ ...base, lanes: "no" }).map((i) => i.path)).toEqual(["lanes"]);
+    const msgs = validateViewModel({
+      ...base,
+      lanes: [
+        { id: "a", title: "A" },
+        { id: "a", title: "A" },
+        { id: 3, title: "B" },
+      ],
+    }).map((i) => `${i.path}: ${i.message}`);
+    expect(msgs).toEqual([
+      'lanes[1].id: duplicate id "a"',
+      "lanes[2].id: must be a non-empty string",
+    ]);
+    expect(validateViewModel({ ...base, lanes: [{ id: "a", title: "A" }] })).toEqual([]);
+  });
 });

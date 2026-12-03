@@ -1,6 +1,6 @@
 import { type Edge, MarkerType, type Node } from "@xyflow/react";
-import type { LayoutResult } from "../layout/types";
-import type { Tone, ViewModel, VNode } from "../model/types";
+import type { LaneBox, LayoutResult } from "../layout/types";
+import type { Tone, VEdge, ViewModel, VLane, VNode } from "../model/types";
 
 export interface CardData extends Record<string, unknown> {
   node: VNode;
@@ -15,6 +15,18 @@ export interface FrameData extends Record<string, unknown> {
   onToggle?: (id: string) => void;
 }
 
+export interface LaneData extends Record<string, unknown> {
+  lane: VLane;
+  /** Number of steps (nodes) in the lane. */
+  count: number;
+  /** RIGHT: lane is a column with a header on top. DOWN: lane is a row with a header on the left. */
+  direction: "DOWN" | "RIGHT";
+  /** Position in lane order; drives the alternating background. */
+  index: number;
+  /** Header thickness in px (height for RIGHT, width for DOWN). */
+  headerSize: number;
+}
+
 export interface ToFlowOptions {
   /** Maps a tag (first tag wins) to a CSS color or `var(...)`. */
   colorOf?: (tag: string) => string | undefined;
@@ -24,6 +36,63 @@ export interface ToFlowOptions {
 }
 
 const toneVar = (tone: Tone | undefined) => (tone ? `var(--vw-tone-${tone})` : "var(--vw-edge)");
+
+/** Visible text of a "+N more" node: its title, else "+N more" from `moreOf`. */
+export const moreLabel = (n: VNode) => n.title || `+${n.moreOf?.length ?? 0} more`;
+
+/** Accessible name of a focusable node; a "more" node is named by what it shows. */
+const cardLabel = (n: VNode) =>
+  n.kind === "more" ? moreLabel(n) : n.subtitle ? `${n.title}, ${n.subtitle}` : n.title;
+
+const LANE_Z = -2; // below frames (-1) and cards
+
+function laneNode(box: LaneBox, index: number, direction: "DOWN" | "RIGHT"): Node {
+  const { rect } = box;
+  return {
+    id: `vw-lane:${box.lane.id}`,
+    type: "lane",
+    position: { x: rect.x, y: rect.y },
+    width: rect.width,
+    height: rect.height,
+    initialWidth: rect.width,
+    initialHeight: rect.height,
+    zIndex: LANE_Z,
+    selectable: false,
+    focusable: false,
+    draggable: false,
+    data: {
+      lane: box.lane,
+      count: box.count,
+      direction,
+      index,
+      headerSize: box.headerSize,
+    } satisfies LaneData,
+  };
+}
+
+const markerType = (e: VEdge) => (e.arrow === "open" ? MarkerType.Arrow : MarkerType.ArrowClosed);
+
+/** Dash patterns and dimming live in CSS (styles.css), keyed off these classes. */
+const edgeClassName = (e: VEdge) =>
+  ["vw-edge", e.style && e.style !== "solid" && `vw-edge-${e.style}`, e.dimmed && "vw-dim"]
+    .filter(Boolean)
+    .join(" ");
+
+/**
+ * The single place that decides whether an edge label is visible. `hovered`
+ * means an endpoint of the edge is hovered; it reveals labels in "hover" mode.
+ * Canvas mode "none" always hides; per-edge `labelVisibility: "always"` wins
+ * over "hover".
+ */
+export function resolveEdgeLabel(
+  edge: VEdge,
+  mode: NonNullable<ToFlowOptions["edgeLabels"]> | undefined,
+  hovered = false,
+): string | undefined {
+  if (mode === "none") return undefined;
+  if (mode === "all" || edge.labelVisibility === "always" || hovered) return edge.label;
+  return undefined;
+}
 
 /**
  * Converts a view model plus a layout into React Flow nodes and edges. Nodes
@@ -41,7 +110,11 @@ export function modelToFlow(
   for (const n of model.nodes)
     if (n.parent) childCount.set(n.parent, (childCount.get(n.parent) ?? 0) + 1);
 
-  const nodes: Node[] = [];
+  // Lane layouts decide the flow axis, which also sets the card handle sides.
+  const direction = layout.laneDirection ?? options.direction;
+  const nodes: Node[] = (layout.lanes ?? []).map((box, index) =>
+    laneNode(box, index, layout.laneDirection ?? "RIGHT"),
+  );
   const shown = new Set<string>();
   for (const n of model.nodes) {
     const rect = layout.positions.get(n.id);
@@ -64,6 +137,8 @@ export function modelToFlow(
         type: "frame",
         zIndex: -1,
         selectable: false,
+        // Only cards are Tab stops; the frame's collapse toggle is a real button and stays reachable.
+        focusable: false,
         data: {
           node: n,
           childCount: childCount.get(n.id) ?? 0,
@@ -75,8 +150,10 @@ export function modelToFlow(
     } else {
       nodes.push({
         ...base,
-        type: "card",
-        data: { node: n, color, vertical: options.direction !== "RIGHT" } satisfies CardData,
+        type: n.kind === "more" ? "more" : "card",
+        ariaRole: "button",
+        ariaLabel: cardLabel(n),
+        data: { node: n, color, vertical: direction !== "RIGHT" } satisfies CardData,
       });
     }
   }
@@ -87,22 +164,19 @@ export function modelToFlow(
       id: e.id,
       source: e.source,
       target: e.target,
-      label: options.edgeLabels === "all" ? e.label : undefined,
+      label: resolveEdgeLabel(e, options.edgeLabels),
+      labelBgPadding: [6, 3],
+      labelBgBorderRadius: 4,
       data: { edge: e, label: e.label },
-      className: e.style && e.style !== "solid" ? `vw-edge-${e.style}` : undefined,
+      className: edgeClassName(e),
       style: {
         stroke: toneVar(e.tone),
         strokeWidth: e.weight ? 1 + Math.min(3, Math.log2(1 + e.weight) / 2) : 1.5,
-        strokeDasharray: e.style === "dashed" ? "6 4" : e.style === "dotted" ? "2 4" : undefined,
       },
       markerEnd:
-        e.direction === "none"
-          ? undefined
-          : { type: MarkerType.ArrowClosed, color: toneVar(e.tone) },
+        e.direction === "none" ? undefined : { type: markerType(e), color: toneVar(e.tone) },
       markerStart:
-        e.direction === "both"
-          ? { type: MarkerType.ArrowClosed, color: toneVar(e.tone) }
-          : undefined,
+        e.direction === "both" ? { type: markerType(e), color: toneVar(e.tone) } : undefined,
     }));
 
   return { nodes, edges };

@@ -13,14 +13,24 @@
   --vw-muted: #667085;
   --vw-border: #d5d9e2;
   --vw-accent: #3b6cf6;
+  --vw-focus-ring: var(--vw-accent);
   --vw-edge: #98a2b3;
   --vw-dot: #d0d5dd;
+  /* Lane backgrounds derive from --vw-panel-2, so they follow light and dark automatically. */
+  --vw-lane-bg: color-mix(in srgb, var(--vw-panel-2) 45%, transparent);
+  --vw-lane-bg-alt: color-mix(in srgb, var(--vw-panel-2) 90%, transparent);
   --vw-tone-neutral: #98a2b3;
   --vw-tone-good: #1f9d55;
   --vw-tone-warn: #c98a0a;
   --vw-tone-bad: #d1383d;
   --vw-tone-info: #2f80ed;
   --vw-tone-muted: #b6bcc8;
+  --vw-edge-dash: 6 4;
+  --vw-edge-dot: 2 4;
+  --vw-edge-label-bg: var(--vw-panel);
+  --vw-edge-label-text: var(--vw-muted);
+  --vw-edge-label-border: var(--vw-border);
+  --vw-dim-opacity: 0.25;
   --vw-radius: 8px;
   --vw-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --vw-font-size-caption: 11px;

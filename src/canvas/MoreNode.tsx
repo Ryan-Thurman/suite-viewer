@@ -1,0 +1,23 @@
+import { Handle, type NodeProps, Position } from "@xyflow/react";
+import { type CardData, moreLabel } from "./toFlow";
+
+/** Renderer for "+N more" pseudo-nodes (kind "more"): a compact dashed card, expanded by a click. */
+export function MoreNode({ data }: NodeProps) {
+  const { node, vertical } = data as CardData;
+  const label = moreLabel(node);
+  return (
+    <div className="vw-more" data-kind="more">
+      <Handle
+        type="target"
+        position={vertical ? Position.Top : Position.Left}
+        isConnectable={false}
+      />
+      {label}
+      <Handle
+        type="source"
+        position={vertical ? Position.Bottom : Position.Right}
+        isConnectable={false}
+      />
+    </div>
+  );
+}

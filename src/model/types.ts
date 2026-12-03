@@ -47,7 +47,10 @@ export interface VLink {
 
 export interface VNode {
   id: string;
-  /** Free-form kind ("layer", "file", "service", "group", ...); picks the node renderer. */
+  /**
+   * Free-form kind ("layer", "file", "service", "group", ...); picks the node renderer.
+   * The kind "more" is a "+N more" pseudo-node, see `moreOf`.
+   */
   kind: string;
   title: string;
   /** Eyebrow line: repo, path, kind label. */
@@ -65,6 +68,12 @@ export interface VNode {
   status?: VStatus;
   metrics?: VMetric[];
   ports?: VPort[];
+  /**
+   * Kind "more" only: ids of the nodes this pseudo-node stands for. While it is unexpanded
+   * `GraphCanvas` leaves those nodes (and their descendants) out of the layout and re-routes
+   * their edges to this node; clicking it expands them. `title` is the label, default "+N more".
+   */
+  moreOf?: string[];
   /** Pre-laid-out placement; used by the "preset" layout. */
   position?: { x: number; y: number };
   size?: { width: number; height: number };

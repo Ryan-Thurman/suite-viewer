@@ -64,6 +64,15 @@ or `useCallback`): a new function each render re-sorts and re-creates the nodes.
 - `VEdge`: `source`, `target`, optional `kind`, `label`, `weight`, `tone`, `style`, `direction`, `points`.
 - `Tone`: `neutral | good | warn | bad | info | muted`. `VStatus`: `{ level, label?, score?, effect? }`.
 
+A node with `kind: "more"` and `moreOf: [ids]` is a "+N more" pseudo-node: while unexpanded, `GraphCanvas`
+leaves the listed nodes out of the layout and re-routes their edges to it; clicking it (or Enter/Space)
+expands them and calls `onExpandMore`. `title` overrides the "+N more" label. N counts the known ids in `moreOf`; a more node with none is dropped.
+Like collapsed groups, the expanded set resets when the `model` object identity changes, so keep `model` stable.
+
+`GraphCanvas` also takes `highlightIds` (everything else, and edges without both ends in the set, get the
+class `vw-dim`; frames stay lit if a descendant is highlighted) and `nodeClassName(node)` for state classes.
+Neither re-runs the layout. Dim strength is `--vw-dim-opacity`.
+
 There are no color fields. Emphasis comes from tones and tags; tones resolve to `--vw-tone-*` variables, and
 `colorOf(tag)` can return a CSS color or `var(...)` per tag. `validateViewModel(model)` returns a list of
 problems (duplicate ids, unknown parents, dangling edges).

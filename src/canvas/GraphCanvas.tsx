@@ -13,19 +13,26 @@ import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
 import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
+import { applyMoreNodes } from "../model/more";
 import type { Rect, VEdge, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { FrameNode } from "./FrameNode";
 import { LaneNode } from "./LaneNode";
+import { MoreNode } from "./MoreNode";
+import { applyOverlay, type OverlayOptions } from "./overlay";
 import { isFocusableNode, sortForTabOrder } from "./tabOrder";
 import { type CardData, modelToFlow, resolveEdgeLabel, type ToFlowOptions } from "./toFlow";
 
-const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode };
+const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode, more: MoreNode };
 
 /** Key events from these elements belong to the element, not to the surrounding node. */
 const INTERACTIVE = "button, a[href], input, select, textarea, [contenteditable]";
 
 export interface GraphCanvasProps {
+  /**
+   * Keep this referentially stable: when the object identity changes, the collapsed groups and
+   * the expanded "+N more" nodes reset to the model's defaults.
+   */
   model: ViewModel;
   /**
    * "elk": layered ELK; "band": banded DAG grid; "lane": labeled lanes (`model.lanes`, `node.lane`);
@@ -45,6 +52,17 @@ export interface GraphCanvasProps {
    */
   tabOrder?: (a: VNode, b: VNode) => number;
   selectedId?: string;
+  /**
+   * Ids to keep at full strength: every other card and every edge without both endpoints in the
+   * set gets the class `vw-dim`. A frame is dimmed unless it or a descendant is highlighted; a
+   * "+N more" node counts as highlighted when any of its `moreOf` ids is. Unset or empty: no dimming.
+   * Changing it does not re-run the layout.
+   */
+  highlightIds?: OverlayOptions["highlightIds"];
+  /** Extra class per node, for state such as path or selected. Merged with existing classes; no relayout. */
+  nodeClassName?: OverlayOptions["nodeClassName"];
+  /** A "+N more" node was clicked (or Enter/Space) and its members are now shown. */
+  onExpandMore?: (node: VNode) => void;
   colorOf?: ToFlowOptions["colorOf"];
   edgeLabels?: ToFlowOptions["edgeLabels"];
   minimap?: boolean;
@@ -76,6 +94,9 @@ function Inner({
   onOpen,
   tabOrder,
   selectedId,
+  highlightIds,
+  nodeClassName,
+  onExpandMore,
   colorOf,
   edgeLabels = "hover",
   minimap = true,
@@ -84,6 +105,7 @@ function Inner({
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(model.nodes.filter((n) => n.collapsed).map((n) => n.id)),
   );
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [flow, setFlow] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [hover, setHover] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -93,7 +115,17 @@ function Inner({
   // Model changes reset the collapsed set to the model's defaults.
   useEffect(() => {
     setCollapsed(new Set(model.nodes.filter((n) => n.collapsed).map((n) => n.id)));
+    setExpanded((prev) => (prev.size ? new Set() : prev));
   }, [model]);
+
+  const expandMore = useCallback(
+    (node: VNode) => {
+      setExpanded((prev) => new Set(prev).add(node.id));
+      onExpandMore?.(node);
+    },
+    [onExpandMore],
+  );
+  const moreModel = useMemo(() => applyMoreNodes(model, expanded), [model, expanded]);
 
   const toggle = useCallback((id: string) => {
     setCollapsed((prev) => {
@@ -104,8 +136,11 @@ function Inner({
   }, []);
 
   const effective = useMemo<ViewModel>(
-    () => ({ ...model, nodes: model.nodes.map((n) => ({ ...n, collapsed: collapsed.has(n.id) })) }),
-    [model, collapsed],
+    () => ({
+      ...moreModel,
+      nodes: moreModel.nodes.map((n) => ({ ...n, collapsed: collapsed.has(n.id) })),
+    }),
+    [moreModel, collapsed],
   );
 
   const adapter = useMemo(() => createElkAdapter({ workerFactory }), [workerFactory]);
@@ -135,13 +170,18 @@ function Inner({
     };
   }, [effective, layout, adapter, colorOf, edgeLabels, toggle, model.layout?.direction]);
 
+  // Highlight and caller classes are a mapping step after layout: changing them never re-lays out.
+  const overlaid = useMemo(
+    () => applyOverlay(flow, { highlightIds, nodeClassName, modelNodes: effective.nodes }),
+    [flow, highlightIds, nodeClassName, effective.nodes],
+  );
   // Tab order is DOM order, which follows this array order. Lane layouts default to RIGHT
   // (read lane by lane), matching laneLayout's own default.
   const readingDirection =
     model.layout?.direction ?? (layout === "lane" ? ("RIGHT" as const) : undefined);
   const ordered = useMemo(
-    () => sortForTabOrder(flow.nodes, { direction: readingDirection, tabOrder }),
-    [flow.nodes, readingDirection, tabOrder],
+    () => sortForTabOrder(overlaid.nodes, { direction: readingDirection, tabOrder }),
+    [overlaid.nodes, readingDirection, tabOrder],
   );
   const nodes = useMemo(
     () =>
@@ -221,18 +261,19 @@ function Inner({
     if (ev.target !== el && (ev.target as HTMLElement).closest(INTERACTIVE)) return;
     ev.preventDefault(); // Space must not scroll the page
     const vnode = vnodeById.get(id);
-    if (vnode) onOpen?.(vnode);
+    if (vnode?.kind === "more") expandMore(vnode);
+    else if (vnode) onOpen?.(vnode);
   };
 
   const edges = useMemo(
     () =>
-      flow.edges.map((e) => {
+      overlaid.edges.map((e) => {
         const edge = (e.data as { edge?: VEdge } | undefined)?.edge;
         return edge && hover && (e.source === hover || e.target === hover)
           ? { ...e, label: resolveEdgeLabel(edge, edgeLabels, true) }
           : e;
       }),
-    [flow.edges, edgeLabels, hover],
+    [overlaid.edges, edgeLabels, hover],
   );
 
   // MiniMap fills do not resolve CSS variables reliably: read the live value once.
@@ -256,13 +297,17 @@ function Inner({
         fitView
         minZoom={0.05}
         onlyRenderVisibleElements
-        onNodeClick={(_, n) => onSelect?.((n.data as Partial<CardData>).node ?? null)}
+        onNodeClick={(_, n) => {
+          const node = (n.data as Partial<CardData>).node;
+          if (node?.kind === "more") return expandMore(node);
+          onSelect?.(node ?? null);
+        }}
         onPaneClick={() => onSelect?.(null)}
         onNodeMouseEnter={(_, n) => setHover(n.id)}
         onNodeMouseLeave={() => setHover(null)}
         onNodeDoubleClick={(_, n) => {
           const node = (n.data as Partial<CardData>).node;
-          if (node) onOpen?.(node);
+          if (node && node.kind !== "more") onOpen?.(node);
         }}
         onKeyDown={onKeyDown}
         proOptions={{ hideAttribution: true }}

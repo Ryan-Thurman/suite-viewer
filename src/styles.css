@@ -171,6 +171,40 @@
   cursor: pointer;
 }
 
+/* Dim overlay (GraphCanvas highlightIds) and the "+N more" node. */
+.vw-root .react-flow__node.vw-dim {
+  opacity: var(--vw-dim-opacity);
+}
+.vw-root .react-flow__edge.vw-dim {
+  opacity: var(--vw-dim-opacity);
+}
+.vw-root .react-flow__node,
+.vw-root .react-flow__edge {
+  transition: opacity 0.15s ease;
+}
+.vw-more {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  background: var(--vw-panel);
+  border: 1px dashed var(--vw-border);
+  border-radius: var(--vw-radius);
+  color: var(--vw-muted);
+  font-size: var(--vw-font-size-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.vw-more:hover,
+.vw-root .react-flow__node:focus-visible > .vw-more {
+  color: var(--vw-text-strong);
+  border-color: var(--vw-accent);
+  outline: none;
+}
+
 /* Level-of-detail classes produced by the lod helpers. */
 .vw-root .lod-hidden {
   display: none;
@@ -241,7 +275,4 @@
 .vw-root .react-flow__edge-text {
   fill: var(--vw-edge-label-text);
   font-size: var(--vw-font-size-caption);
-}
-.vw-root .react-flow__edge.vw-dim {
-  opacity: var(--vw-dim-opacity);
 }

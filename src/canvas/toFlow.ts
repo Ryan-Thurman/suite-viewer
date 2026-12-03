@@ -37,6 +37,13 @@ export interface ToFlowOptions {
 
 const toneVar = (tone: Tone | undefined) => (tone ? `var(--vw-tone-${tone})` : "var(--vw-edge)");
 
+/** Visible text of a "+N more" node: its title, else "+N more" from `moreOf`. */
+export const moreLabel = (n: VNode) => n.title || `+${n.moreOf?.length ?? 0} more`;
+
+/** Accessible name of a focusable node; a "more" node is named by what it shows. */
+const cardLabel = (n: VNode) =>
+  n.kind === "more" ? moreLabel(n) : n.subtitle ? `${n.title}, ${n.subtitle}` : n.title;
+
 const LANE_Z = -2; // below frames (-1) and cards
 
 function laneNode(box: LaneBox, index: number, direction: "DOWN" | "RIGHT"): Node {
@@ -143,9 +150,9 @@ export function modelToFlow(
     } else {
       nodes.push({
         ...base,
-        type: "card",
+        type: n.kind === "more" ? "more" : "card",
         ariaRole: "button",
-        ariaLabel: n.subtitle ? `${n.title}, ${n.subtitle}` : n.title,
+        ariaLabel: cardLabel(n),
         data: { node: n, color, vertical: direction !== "RIGHT" } satisfies CardData,
       });
     }

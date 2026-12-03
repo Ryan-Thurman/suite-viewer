@@ -1,0 +1,30 @@
+suite-viewer
+Copyright 2026 the suite-viewer authors
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by UIGraph (uigraph-oss/uigraph),
+licensed under the Apache License, Version 2.0.
+  Upstream:  https://github.com/uigraph-oss/uigraph
+  Commit:    c95782f (v1.0.6)
+  Upstream path: viewer/src/features/diagram-portal/helpers/
+
+The following files are modified copies of upstream files. Each keeps a header
+comment naming its upstream file and the changes made:
+
+  src/helpers/lod.ts                 (c4Boundary frames replaced by the generic group frame)
+  src/helpers/collapse-frames.ts     (formatting and import style only)
+  src/helpers/frame-nodes.ts         (group frames only; c4Boundary depth helper removed)
+  src/helpers/node-geometry.ts       (formatting and import style only)
+  src/helpers/edge-handles.ts        (sequence-diagram endpoint branch removed)
+  src/helpers/label-collision.ts     (formatting and import style only)
+  src/helpers/parallel-edges.ts      (formatting and import style only)
+  src/helpers/hub-edge-offsets.ts    (sequence-diagram endpoint branch removed)
+  src/helpers/frame-auto-layout.ts   (formatting and import style only)
+  src/helpers/auto-layout.ts         (uigraph-specific node size table removed)
+
+Only Apache-2.0 files were taken. Nothing from the @uigraph/sdk package (a
+different license) is used or depended on, and no icon packs are included.
+
+This product also includes concepts and code adapted from an application's
+internal ELK and banded-layout modules; those are authored by this project's
+owner and are covered by this repository's license.

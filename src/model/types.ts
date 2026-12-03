@@ -1,0 +1,120 @@
+// The view model: plain, serializable data that every consumer converts its own
+// domain data into. The library never imports a consumer's types. No colors live
+// here; visual emphasis goes through `tone` and `tags`, resolved by CSS variables
+// (see styles/theme.css) or a consumer-supplied `colorOf`.
+
+export type Tone = "neutral" | "good" | "warn" | "bad" | "info" | "muted";
+
+export type Side = "top" | "right" | "bottom" | "left";
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface VStatus {
+  /** Drives the pill and halo color. */
+  level: Tone;
+  /** Short text, for example "Health B", "affected", "pass". */
+  label?: string;
+  /** Optional score, 0..10 or 0..1; the consumer decides the scale. */
+  score?: number;
+  /** Impact overlay marker. */
+  effect?: "changed" | "affected" | "removed" | "added" | "tested";
+}
+
+export interface VMetric {
+  key: string;
+  label: string;
+  value: number | string;
+  unit?: string;
+}
+
+export interface VPort {
+  id: string;
+  side: Side;
+  label?: string;
+}
+
+export interface VLink {
+  kind: "drill" | "source" | "docs" | "view" | "external";
+  href?: string;
+  target?: string;
+  label?: string;
+}
+
+export interface VNode {
+  id: string;
+  /** Free-form kind ("layer", "file", "service", "group", ...); picks the node renderer. */
+  kind: string;
+  title: string;
+  /** Eyebrow line: repo, path, kind label. */
+  subtitle?: string;
+  summary?: string;
+  /** Id of the enclosing group node (nesting). */
+  parent?: string;
+  /** Groups only: whether the group starts collapsed. */
+  collapsed?: boolean;
+  /** Legend and filter keys: layer, role, community, "test", ... */
+  tags?: string[];
+  tone?: Tone;
+  status?: VStatus;
+  metrics?: VMetric[];
+  ports?: VPort[];
+  /** Pre-laid-out placement; used by the "preset" layout. */
+  position?: { x: number; y: number };
+  size?: { width: number; height: number };
+  links?: VLink[];
+  /** Opaque payload handed back to callbacks; the library never reads it. */
+  data?: Record<string, unknown>;
+}
+
+export interface VEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourcePort?: string;
+  targetPort?: string;
+  /** Relationship kind: imports, calls, depends_on, ... */
+  kind?: string;
+  label?: string;
+  /** Thickness or ordering hint. */
+  weight?: number;
+  tone?: Tone;
+  style?: "solid" | "dashed" | "dotted";
+  direction?: "forward" | "both" | "none";
+  /** Pre-routed polyline. */
+  points?: { x: number; y: number }[];
+  status?: VStatus;
+  data?: Record<string, unknown>;
+}
+
+export interface VGroup {
+  id: string;
+  title: string;
+  tags?: string[];
+  childCount?: number;
+}
+
+export interface VLegendItem {
+  key: string;
+  label: string;
+  tone?: Tone;
+}
+
+export interface ViewModel {
+  version: 1;
+  id: string;
+  title?: string;
+  /** Flat list; nesting is expressed with `parent`. */
+  nodes: VNode[];
+  edges: VEdge[];
+  /** Optional metadata for frames; the frame itself is a VNode with kind "group". */
+  groups?: VGroup[];
+  legend?: VLegendItem[];
+  /** Layout hints; positions live on nodes. */
+  layout?: { direction?: "DOWN" | "RIGHT"; bounds?: Rect };
+  meta?: Record<string, unknown>;
+}

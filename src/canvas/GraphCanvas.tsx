@@ -12,11 +12,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
 import type { LayoutResult } from "../layout/types";
-import type { Rect, ViewModel, VNode } from "../model/types";
+import type { Rect, VEdge, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { FrameNode } from "./FrameNode";
 import { isFocusableNode, sortForTabOrder } from "./tabOrder";
-import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
+import { type CardData, modelToFlow, resolveEdgeLabel, type ToFlowOptions } from "./toFlow";
 
 const nodeTypes = { card: CardNode, frame: FrameNode };
 
@@ -216,11 +216,12 @@ function Inner({
 
   const edges = useMemo(
     () =>
-      flow.edges.map((e) =>
-        edgeLabels === "hover" && hover && (e.source === hover || e.target === hover)
-          ? { ...e, label: (e.data as { label?: string } | undefined)?.label }
-          : e,
-      ),
+      flow.edges.map((e) => {
+        const edge = (e.data as { edge?: VEdge } | undefined)?.edge;
+        return edge && hover && (e.source === hover || e.target === hover)
+          ? { ...e, label: resolveEdgeLabel(edge, edgeLabels, true) }
+          : e;
+      }),
     [flow.edges, edgeLabels, hover],
   );
 

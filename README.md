@@ -92,6 +92,11 @@ Pure functions over React Flow nodes and edges, exported from the root entry: `a
 `applyHubEdgeOffsets`, `fixEdgeHandles`, `computeFrameAutoLayout`. `applyAutoLayout` (dagre) is in
 `suite-viewer/dagre`. Frames are React Flow nodes of type `group`. See `NOTICE` for attribution.
 
+Edge visuals: `style` (`solid|dashed|dotted`), `tone`, `weight`, `direction`, `arrow` (`closed|open`),
+`label`, `labelVisibility` (`always` shows it even when the canvas `edgeLabels` is `hover`) and `dimmed`
+(class `vw-dim`, opacity `--vw-dim-opacity`). Dash patterns and label colors are theme variables
+(`--vw-edge-dash`, `--vw-edge-dot`, `--vw-edge-label-*`).
+
 ### Theming
 
 All colors resolve through `--vw-*` variables defined in `src/styles/theme.css` (canvas, panel, text, border,

@@ -175,3 +175,24 @@
 .vw-root .lod-hidden {
   display: none;
 }
+
+/* Edge styles: dash patterns, labels and the dimmed state come from theme variables. */
+.vw-root .react-flow__edge.vw-edge-dashed .react-flow__edge-path {
+  stroke-dasharray: var(--vw-edge-dash);
+}
+.vw-root .react-flow__edge.vw-edge-dotted .react-flow__edge-path {
+  stroke-dasharray: var(--vw-edge-dot);
+  stroke-linecap: round;
+}
+.vw-root .react-flow__edge-textbg {
+  fill: var(--vw-edge-label-bg);
+  stroke: var(--vw-edge-label-border);
+  stroke-width: 1;
+}
+.vw-root .react-flow__edge-text {
+  fill: var(--vw-edge-label-text);
+  font-size: var(--vw-font-size-caption);
+}
+.vw-root .react-flow__edge.vw-dim {
+  opacity: var(--vw-dim-opacity);
+}

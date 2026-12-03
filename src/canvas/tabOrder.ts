@@ -11,7 +11,10 @@ export interface TabOrderOptions {
    * row (or column) count as aligned and are ordered along the other axis. Default 16.
    */
   tolerance?: number;
-  /** Replaces the default reading order. Receives the view-model nodes of two focusable nodes. */
+  /**
+   * Replaces the default reading order. Receives the view-model nodes of two focusable nodes.
+   * Keep the function stable (module-level or `useCallback`) so callers can memoize the result.
+   */
   tabOrder?: (a: VNode, b: VNode) => number;
 }
 

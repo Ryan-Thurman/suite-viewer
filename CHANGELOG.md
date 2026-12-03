@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Keyboard: nodes are Tab stops in reading order (`tabOrder` prop, `sortForTabOrder`), off-screen nodes are panned to and focused, Enter or Space opens, cards expose `role="button"`, a name and `aria-pressed`, and focus shows a `--vw-focus-ring` ring.
+- Keyboard: nodes are Tab stops in reading order (`tabOrder` prop, `sortForTabOrder`), off-screen nodes are panned to and focused, Enter or Space opens, cards expose `role="button"`, a name and `aria-pressed`, and focus shows a `--vw-focus-ring` ring. Frame bodies are not focusable; their collapse toggles remain Tab stops.
 
 ## 0.1.0
 

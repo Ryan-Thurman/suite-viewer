@@ -178,4 +178,19 @@ describe("GraphCanvas keyboard", () => {
     parent.appendChild(next); // it mounts after the pan
     await waitFor(() => expect(document.activeElement).toBe(next));
   });
+
+  it("does not steal focus after it left the canvas during a pending Tab pan", async () => {
+    const { wrapper } = await setup();
+    const next = wrapper("b");
+    const parent = next.parentElement as HTMLElement;
+    next.remove();
+    wrapper("a").focus();
+    expect(fireEvent.keyDown(wrapper("a"), { key: "Tab" })).toBe(false);
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.focus();
+    parent.appendChild(next);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
 });

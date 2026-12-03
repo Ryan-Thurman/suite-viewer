@@ -34,7 +34,9 @@ export interface GraphCanvasProps {
   onOpen?: (node: VNode) => void;
   /**
    * Overrides the keyboard Tab order of nodes. Default: reading order by position (row by row for
-   * direction "DOWN", column by column for "RIGHT"). Frames are never Tab stops.
+   * direction "DOWN", column by column for "RIGHT"). Frame bodies are never Tab stops (their
+   * collapse toggles still are). Pass a stable function (module-level or `useCallback`): a new
+   * function on every render re-sorts and re-creates the nodes.
    */
   tabOrder?: (a: VNode, b: VNode) => number;
   selectedId?: string;
@@ -171,8 +173,11 @@ function Inner({
         target.position.y + (target.height ?? target.initialHeight ?? 0) / 2,
         { zoom: getZoom() },
       );
+      cancelAnimationFrame(focusRaf.current);
       let tries = 0;
       const attempt = () => {
+        // Focus left the canvas since the Tab (for example a click elsewhere): do not steal it back.
+        if (!root.contains(document.activeElement)) return;
         const el = find();
         if (el) el.focus();
         else if (++tries < 30) focusRaf.current = requestAnimationFrame(attempt);

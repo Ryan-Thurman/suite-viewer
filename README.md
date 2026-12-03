@@ -50,7 +50,9 @@ Give the canvas a parent with a height. Run `pnpm dev` for a demo page with a sy
 
 Keyboard: Tab moves between cards in reading order (row by row for `DOWN`, column by column for `RIGHT`;
 override with `tabOrder={(a, b) => number}`), Enter or Space calls `onOpen`, and the focus ring color is
-`--vw-focus-ring`. Off-screen cards are panned into view as you Tab.
+`--vw-focus-ring`. Off-screen cards are panned into view as you Tab. Frame bodies are not Tab stops, but
+their collapse toggles are (they come before the cards in DOM order). Pass a stable `tabOrder` (module-level
+or `useCallback`): a new function each render re-sorts and re-creates the nodes.
 
 ### View model
 

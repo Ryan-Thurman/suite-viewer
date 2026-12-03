@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keyboard: nodes are Tab stops in reading order (`tabOrder` prop, `sortForTabOrder`), off-screen nodes are panned to and focused, Enter or Space opens, cards expose `role="button"`, a name and `aria-pressed`, and focus shows a `--vw-focus-ring` ring. Frame bodies are not focusable; their collapse toggles remain Tab stops.
 - Edge styles and labels: theme-driven dash patterns (`--vw-edge-dash`, `--vw-edge-dot`), `VEdge.arrow`,
   `VEdge.labelVisibility`, `VEdge.dimmed` (`vw-dim`, `--vw-dim-opacity`), label variables
   (`--vw-edge-label-*`), and `resolveEdgeLabel`.

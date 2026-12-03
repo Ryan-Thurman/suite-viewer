@@ -88,6 +88,8 @@ export function modelToFlow(
         type: "frame",
         zIndex: -1,
         selectable: false,
+        // Only cards are Tab stops; the frame's collapse toggle is a real button and stays reachable.
+        focusable: false,
         data: {
           node: n,
           childCount: childCount.get(n.id) ?? 0,
@@ -100,6 +102,8 @@ export function modelToFlow(
       nodes.push({
         ...base,
         type: "card",
+        ariaRole: "button",
+        ariaLabel: n.subtitle ? `${n.title}, ${n.subtitle}` : n.title,
         data: { node: n, color, vertical: options.direction !== "RIGHT" } satisfies CardData,
       });
     }

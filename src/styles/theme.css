@@ -13,6 +13,7 @@
   --vw-muted: #667085;
   --vw-border: #d5d9e2;
   --vw-accent: #3b6cf6;
+  --vw-focus-ring: var(--vw-accent);
   --vw-edge: #98a2b3;
   --vw-dot: #d0d5dd;
   --vw-tone-neutral: #98a2b3;

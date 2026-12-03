@@ -1,8 +1,9 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { MarkerType } from "@xyflow/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { syntheticModel } from "../../test/fixture";
 import type { LayoutResult } from "../layout/types";
+import type { ViewModel } from "../model/types";
 import { GraphCanvas } from "./GraphCanvas";
 import { modelToFlow, resolveEdgeLabel } from "./toFlow";
 
@@ -124,5 +125,129 @@ describe("GraphCanvas", () => {
     );
     expect(container.querySelector(".vw-root")).not.toBeNull();
     expect(container.querySelector(".vw-card-title")?.textContent).toBeTruthy();
+  });
+});
+
+describe("GraphCanvas keyboard", () => {
+  // Deliberately listed out of reading order; "preset" layout uses these positions.
+  const model: ViewModel = {
+    version: 1,
+    id: "kb",
+    nodes: [
+      {
+        id: "stage",
+        kind: "group",
+        title: "Stage",
+        position: { x: 0, y: 0 },
+        size: { width: 700, height: 400 },
+      },
+      {
+        id: "c",
+        kind: "step",
+        title: "Charge",
+        subtitle: "billing",
+        parent: "stage",
+        position: { x: 20, y: 200 },
+      },
+      { id: "b", kind: "step", title: "Ship", parent: "stage", position: { x: 300, y: 40 } },
+      { id: "a", kind: "step", title: "Checkout", parent: "stage", position: { x: 20, y: 40 } },
+    ],
+    edges: [],
+  };
+  const setup = async (props: Partial<Parameters<typeof GraphCanvas>[0]> = {}) => {
+    const view = render(
+      <div style={{ width: 800, height: 600 }}>
+        <GraphCanvas model={model} layout="preset" minimap={false} {...props} />
+      </div>,
+    );
+    await waitFor(() =>
+      expect(view.container.querySelectorAll(".react-flow__node").length).toBe(4),
+    );
+    const wrapper = (id: string) =>
+      view.container.querySelector<HTMLElement>(
+        `.react-flow__node[data-id="${id}"]`,
+      ) as HTMLElement;
+    return { ...view, wrapper };
+  };
+
+  it("renders card wrappers in reading order with role and name, frames not focusable", async () => {
+    const { container, wrapper } = await setup({ selectedId: "b" });
+    const order = [...container.querySelectorAll<HTMLElement>(".react-flow__node")].map(
+      (el) => el.dataset.id,
+    );
+    expect(order).toEqual(["stage", "a", "b", "c"]);
+    expect(wrapper("a").getAttribute("role")).toBe("button");
+    expect(wrapper("a").getAttribute("aria-label")).toBe("Checkout");
+    expect(wrapper("c").getAttribute("aria-label")).toBe("Charge, billing");
+    expect(wrapper("a").getAttribute("tabindex")).toBe("0");
+    expect(wrapper("a").getAttribute("aria-pressed")).toBe("false");
+    expect(wrapper("b").getAttribute("aria-pressed")).toBe("true");
+    expect(wrapper("stage").getAttribute("tabindex")).toBeNull();
+  });
+
+  it("honors a custom tabOrder", async () => {
+    const { container } = await setup({ tabOrder: (x, y) => y.id.localeCompare(x.id) });
+    const order = [...container.querySelectorAll<HTMLElement>(".react-flow__node")].map(
+      (el) => el.dataset.id,
+    );
+    expect(order).toEqual(["stage", "c", "b", "a"]);
+  });
+
+  it("opens the focused node on Enter and Space, and prevents page scroll on Space", async () => {
+    const onOpen = vi.fn();
+    const { wrapper } = await setup({ onOpen });
+    wrapper("b").focus();
+    fireEvent.keyDown(wrapper("b"), { key: "Enter" });
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b" }));
+    const space = fireEvent.keyDown(wrapper("c"), { key: " " });
+    expect(space).toBe(false); // defaultPrevented
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c" }));
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not open from the frame toggle, which still toggles", async () => {
+    const onOpen = vi.fn();
+    const { container, wrapper } = await setup({ onOpen });
+    const toggle = container.querySelector<HTMLElement>(".vw-frame-toggle") as HTMLElement;
+    fireEvent.keyDown(toggle, { key: "Enter" });
+    fireEvent.keyDown(wrapper("stage"), { key: "Enter" });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(container.querySelector(".vw-frame[data-collapsed='true']")).not.toBeNull(),
+    );
+  });
+
+  it("leaves Tab to the browser when the next stop is rendered or the canvas edge is reached", async () => {
+    const { wrapper } = await setup();
+    expect(fireEvent.keyDown(wrapper("a"), { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(wrapper("c"), { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(wrapper("a"), { key: "Tab", shiftKey: true })).toBe(true);
+  });
+
+  it("Tab pans to and focuses the next stop when it is not rendered", async () => {
+    const { wrapper } = await setup();
+    const next = wrapper("b");
+    const parent = next.parentElement as HTMLElement;
+    next.remove(); // stands in for a node virtualized away by onlyRenderVisibleElements
+    wrapper("a").focus();
+    expect(fireEvent.keyDown(wrapper("a"), { key: "Tab" })).toBe(false);
+    parent.appendChild(next); // it mounts after the pan
+    await waitFor(() => expect(document.activeElement).toBe(next));
+  });
+
+  it("does not steal focus after it left the canvas during a pending Tab pan", async () => {
+    const { wrapper } = await setup();
+    const next = wrapper("b");
+    const parent = next.parentElement as HTMLElement;
+    next.remove();
+    wrapper("a").focus();
+    expect(fireEvent.keyDown(wrapper("a"), { key: "Tab" })).toBe(false);
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.focus();
+    parent.appendChild(next);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 });

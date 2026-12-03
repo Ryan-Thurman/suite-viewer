@@ -54,6 +54,15 @@ describe("computeDiagramFrame", () => {
     expect(f.height).toBe(250);
     expect(f.transform).toBe("translate(0px, 0px) scale(0.5)");
   });
+  it("keeps padding unscaled when the caps apply", () => {
+    const f = computeDiagramFrame(
+      { x: 0, y: 0, width: 1000, height: 500 },
+      { padding: 20, maxWidth: 540 },
+    );
+    expect(f.width).toBe(540);
+    expect(f.height).toBe(290);
+    expect(f.transform).toBe("translate(20px, 20px) scale(0.5)");
+  });
   it("rejects empty bounds", () => {
     expect(() => computeDiagramFrame({ x: 0, y: 0, width: 0, height: 0 })).toThrow();
   });
@@ -139,5 +148,24 @@ describe("GraphCanvas ref handle", () => {
     const [el, opts] = vi.mocked(h2i.toPng).mock.calls[0];
     expect(el).toBe(container.querySelector(".react-flow__viewport"));
     expect(opts?.width).toBeGreaterThan(0);
+  });
+
+  it("restores onlyRenderVisibleElements after a failing and an overlapping capture", async () => {
+    const ref = createRef<GraphCanvasHandle>();
+    const { container } = render(
+      <div style={{ width: 800, height: 600 }}>
+        <GraphCanvas ref={ref} model={syntheticModel} layout="band" minimap={false} />
+      </div>,
+    );
+    await waitFor(() =>
+      expect(container.querySelectorAll(".react-flow__node").length).toBeGreaterThan(0),
+    );
+    vi.mocked(h2i.toPng).mockRejectedValueOnce(new Error("boom"));
+    await expect(ref.current?.toPng({ scope: "diagram" })).rejects.toThrow("boom");
+    await Promise.all([
+      ref.current?.toSvg({ scope: "diagram" }),
+      ref.current?.toPng({ scope: "diagram" }),
+    ]);
+    expect(h2i.toSvg).toHaveBeenCalledTimes(1);
   });
 });

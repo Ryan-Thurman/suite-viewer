@@ -98,6 +98,7 @@ function Inner({
   const [flow, setFlow] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [hover, setHover] = useState<string | null>(null);
   const [renderAll, setRenderAll] = useState(false);
+  const renderAllCount = useRef(0); // overlapping diagram exports share one render-all window
   const rootRef = useRef<HTMLDivElement>(null);
   const rf = useReactFlow();
 
@@ -110,6 +111,7 @@ function Inner({
       if (!root) throw new Error("suite-viewer: canvas is not mounted");
       if (options.scope !== "diagram") return fn(root, options);
       // onlyRenderVisibleElements leaves off-screen nodes out of the DOM: render all for the capture.
+      renderAllCount.current++;
       setRenderAll(true);
       try {
         await nextFrame();
@@ -117,7 +119,8 @@ function Inner({
         const bounds = rf.getNodesBounds(rf.getNodes().filter((n) => !n.hidden));
         return await fn(root, { ...options, bounds });
       } finally {
-        setRenderAll(false);
+        renderAllCount.current--;
+        setRenderAll(renderAllCount.current > 0);
       }
     };
     return {

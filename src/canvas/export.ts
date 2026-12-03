@@ -11,7 +11,7 @@ export interface ExportOptions {
    * image sized from the diagram bounds. It needs `bounds`; `GraphCanvasHandle` supplies them.
    */
   scope?: ExportScope;
-  /** Padding around the diagram in image pixels, "diagram" scope only. Default 16. */
+  /** Padding around the diagram in image pixels (never scaled by the caps), "diagram" scope only. Default 16. */
   padding?: number;
   /** Device pixel ratio of the raster output. Default 2 for PNG; SVG ignores it. */
   pixelRatio?: number;
@@ -50,7 +50,7 @@ const CHROME_SELECTORS = [
 ];
 
 /**
- * Pure: sizes the export image for `bounds` (padding included, capped by `maxWidth`/`maxHeight`) and
+ * Pure: sizes the export image for `bounds` (padding kept in image pixels, capped by `maxWidth`/`maxHeight`) and
  * returns the viewport transform that maps the bounds into it. Throws if the bounds are empty.
  */
 export function computeDiagramFrame(
@@ -61,14 +61,16 @@ export function computeDiagramFrame(
   if (!(bounds.width > 0 && bounds.height > 0)) {
     throw new Error("suite-viewer: cannot export a diagram without nodes");
   }
-  const fullWidth = bounds.width + 2 * padding;
-  const fullHeight = bounds.height + 2 * padding;
-  const scale = Math.min(1, maxWidth / fullWidth, maxHeight / fullHeight);
-  const x = (padding - bounds.x) * scale;
-  const y = (padding - bounds.y) * scale;
+  const scale = Math.min(
+    1,
+    Math.max(1, maxWidth - 2 * padding) / bounds.width,
+    Math.max(1, maxHeight - 2 * padding) / bounds.height,
+  );
+  const x = padding - bounds.x * scale;
+  const y = padding - bounds.y * scale;
   return {
-    width: Math.max(1, Math.round(fullWidth * scale)),
-    height: Math.max(1, Math.round(fullHeight * scale)),
+    width: Math.max(1, Math.round(bounds.width * scale + 2 * padding)),
+    height: Math.max(1, Math.round(bounds.height * scale + 2 * padding)),
     transform: `translate(${x}px, ${y}px) scale(${scale})`,
   };
 }

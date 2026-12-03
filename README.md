@@ -51,11 +51,11 @@ and a pipeline view, with highlight, export and keyboard controls.
 
 ### View model
 
-`ViewModel` is `{ version: 1, id, nodes, edges, groups?, legend?, layout?, meta? }`, all serializable.
+`ViewModel` is `{ version: 1, id, nodes, edges, groups?, lanes?, legend?, layout?, meta? }`, all serializable.
 
 - `VNode`: `id`, `kind` (free text, picks the renderer), `title`, optional `subtitle`, `summary`, `parent`
   (nesting), `collapsed`, `tags`, `tone`, `status`, `metrics`, `ports`, `position`/`size` (pre-laid-out),
-  `links`, and an opaque `data` handed back to callbacks.
+  `lane` (lane layout), `moreOf` ("+N more" nodes), `links`, and an opaque `data` handed back to callbacks.
 - `VEdge`: `source`, `target`, optional `kind`, `label`, `weight`, `tone`, `style`, `direction`, `arrow`,
   `labelVisibility`, `dimmed`, `points`.
 - `Tone`: `neutral | good | warn | bad | info | muted`. `VStatus`: `{ level, label?, score?, effect? }`.
@@ -99,8 +99,8 @@ expanded set resets when the `model` object identity changes, so keep `model` st
 
 `GraphCanvas` also takes `highlightIds` (everything else, and edges without both ends in the set, get the
 class `vw-dim`; frames stay lit if a descendant is highlighted; a "+N more" node stays lit if any of its
-`moreOf` ids is) and `nodeClassName(node)` for state classes. Neither re-runs the layout. Pass a stable
-`highlightIds` set for the selection you want; an empty or unset value turns dimming off.
+`moreOf` ids is) and `nodeClassName(node)` for state classes. Neither re-runs the layout; a new set only
+re-runs a cheap class mapping, so memoize it if it is large. An empty or unset value turns dimming off.
 
 ```tsx
 const highlighted = selectedId ? new Set([selectedId, ...neighbourIds(selectedId)]) : undefined;

@@ -40,10 +40,12 @@ function App() {
   // The selected node plus its direct neighbours, for the highlight checkbox.
   const highlightIds = useMemo(() => {
     if (!highlight || !sel) return undefined;
-    const ids = new Set([sel.id]);
+    // A "+N more" node stands for its members: their edges were re-routed to it.
+    const self = new Set([sel.id, ...(sel.moreOf ?? [])]);
+    const ids = new Set(self);
     for (const e of model.edges) {
-      if (e.source === sel.id) ids.add(e.target);
-      if (e.target === sel.id) ids.add(e.source);
+      if (self.has(e.source)) ids.add(e.target);
+      if (self.has(e.target)) ids.add(e.source);
     }
     return ids;
   }, [highlight, sel, model]);

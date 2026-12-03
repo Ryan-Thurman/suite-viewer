@@ -1,0 +1,70 @@
+/* Theme tokens. Every color in the library resolves through these variables.
+   Override them on :root (or any ancestor of .vw-root) to bind the canvas to an
+   app's own palette, for example:
+     .vw-root { --vw-canvas: var(--background); --vw-text: var(--foreground); }
+   Defaults follow the OS color scheme; set data-theme="light"|"dark" on any
+   ancestor to force one. */
+.vw-root {
+  --vw-canvas: #f6f7f9;
+  --vw-panel: #ffffff;
+  --vw-panel-2: #eef0f4;
+  --vw-text: #2b303b;
+  --vw-text-strong: #11141b;
+  --vw-muted: #667085;
+  --vw-border: #d5d9e2;
+  --vw-accent: #3b6cf6;
+  --vw-edge: #98a2b3;
+  --vw-dot: #d0d5dd;
+  --vw-tone-neutral: #98a2b3;
+  --vw-tone-good: #1f9d55;
+  --vw-tone-warn: #c98a0a;
+  --vw-tone-bad: #d1383d;
+  --vw-tone-info: #2f80ed;
+  --vw-tone-muted: #b6bcc8;
+  --vw-radius: 8px;
+  --vw-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --vw-font-size-caption: 11px;
+  --vw-font-size-body: 13px;
+  --vw-font-size-title: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .vw-root:not([data-theme="light"], [data-theme="light"] *) {
+    --vw-canvas: #12141a;
+    --vw-panel: #1b1e27;
+    --vw-panel-2: #232733;
+    --vw-text: #c9cfdb;
+    --vw-text-strong: #f2f4f8;
+    --vw-muted: #8b93a5;
+    --vw-border: #323848;
+    --vw-accent: #6c93ff;
+    --vw-edge: #5b6275;
+    --vw-dot: #2a2f3d;
+    --vw-tone-neutral: #7d8599;
+    --vw-tone-good: #3ecf7a;
+    --vw-tone-warn: #e5b13a;
+    --vw-tone-bad: #f0686c;
+    --vw-tone-info: #5ea0ff;
+    --vw-tone-muted: #4a5163;
+  }
+}
+
+[data-theme="dark"] .vw-root,
+.vw-root[data-theme="dark"] {
+  --vw-canvas: #12141a;
+  --vw-panel: #1b1e27;
+  --vw-panel-2: #232733;
+  --vw-text: #c9cfdb;
+  --vw-text-strong: #f2f4f8;
+  --vw-muted: #8b93a5;
+  --vw-border: #323848;
+  --vw-accent: #6c93ff;
+  --vw-edge: #5b6275;
+  --vw-dot: #2a2f3d;
+  --vw-tone-neutral: #7d8599;
+  --vw-tone-good: #3ecf7a;
+  --vw-tone-warn: #e5b13a;
+  --vw-tone-bad: #f0686c;
+  --vw-tone-info: #5ea0ff;
+  --vw-tone-muted: #4a5163;
+}

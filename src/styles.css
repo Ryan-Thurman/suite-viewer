@@ -1,0 +1,171 @@
+@import "@xyflow/react/dist/style.css";
+@import "./styles/theme.css";
+
+.vw-root {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  background: var(--vw-canvas);
+  color: var(--vw-text);
+  font-family: var(--vw-font);
+  font-size: var(--vw-font-size-body);
+}
+
+.vw-root .react-flow {
+  --xy-background-color: var(--vw-canvas);
+  --xy-edge-stroke: var(--vw-edge);
+  --xy-handle-background-color: transparent;
+  --xy-handle-border-color: transparent;
+  --xy-minimap-background-color: var(--vw-panel);
+  --xy-controls-button-background-color: var(--vw-panel);
+  --xy-controls-button-background-color-hover: var(--vw-panel-2);
+  --xy-controls-button-color: var(--vw-text);
+  --xy-controls-button-border-color: var(--vw-border);
+  --xy-attribution-background-color: transparent;
+}
+
+.vw-card {
+  --vw-node-accent: var(--vw-tone-neutral);
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  background: var(--vw-panel);
+  border: 1px solid var(--vw-border);
+  border-radius: var(--vw-radius);
+  color: var(--vw-text);
+  cursor: pointer;
+}
+.vw-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--vw-node-accent);
+}
+.vw-card[data-selected="true"],
+.vw-card:focus-visible {
+  outline: 2px solid var(--vw-accent);
+  outline-offset: 1px;
+}
+.vw-card[data-tone="good"] {
+  --vw-node-accent: var(--vw-tone-good);
+}
+.vw-card[data-tone="warn"] {
+  --vw-node-accent: var(--vw-tone-warn);
+}
+.vw-card[data-tone="bad"] {
+  --vw-node-accent: var(--vw-tone-bad);
+}
+.vw-card[data-tone="info"] {
+  --vw-node-accent: var(--vw-tone-info);
+}
+.vw-card[data-tone="muted"] {
+  --vw-node-accent: var(--vw-tone-muted);
+}
+.vw-card-eyebrow {
+  font-size: var(--vw-font-size-caption);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vw-muted);
+}
+.vw-card-title {
+  font-size: var(--vw-font-size-title);
+  font-weight: 600;
+  color: var(--vw-text-strong);
+  overflow-wrap: anywhere;
+}
+.vw-card-summary {
+  font-size: var(--vw-font-size-body);
+  color: var(--vw-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vw-card-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: var(--vw-font-size-caption);
+  color: var(--vw-muted);
+}
+.vw-pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--vw-pill, var(--vw-tone-neutral));
+  color: var(--vw-pill, var(--vw-tone-neutral));
+}
+.vw-pill[data-level="good"] {
+  --vw-pill: var(--vw-tone-good);
+}
+.vw-pill[data-level="warn"] {
+  --vw-pill: var(--vw-tone-warn);
+}
+.vw-pill[data-level="bad"] {
+  --vw-pill: var(--vw-tone-bad);
+}
+.vw-pill[data-level="info"] {
+  --vw-pill: var(--vw-tone-info);
+}
+.vw-pill[data-level="muted"] {
+  --vw-pill: var(--vw-tone-muted);
+}
+
+.vw-frame {
+  --vw-node-accent: var(--vw-tone-neutral);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--vw-node-accent);
+  border-radius: var(--vw-radius);
+  background: color-mix(in srgb, var(--vw-panel-2) 55%, transparent);
+}
+.vw-frame[data-tone="good"] {
+  --vw-node-accent: var(--vw-tone-good);
+}
+.vw-frame[data-tone="warn"] {
+  --vw-node-accent: var(--vw-tone-warn);
+}
+.vw-frame[data-tone="bad"] {
+  --vw-node-accent: var(--vw-tone-bad);
+}
+.vw-frame[data-tone="info"] {
+  --vw-node-accent: var(--vw-tone-info);
+}
+.vw-frame-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: var(--vw-font-size-body);
+  font-weight: 600;
+  color: var(--vw-text-strong);
+}
+.vw-frame-count {
+  font-weight: 400;
+  color: var(--vw-muted);
+}
+.vw-frame-toggle {
+  margin-left: auto;
+  font: inherit;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--vw-border);
+  background: var(--vw-panel);
+  color: var(--vw-text);
+  cursor: pointer;
+}
+
+/* Level-of-detail classes produced by the lod helpers. */
+.vw-root .lod-hidden {
+  display: none;
+}

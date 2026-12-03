@@ -1,0 +1,9 @@
+node_modules
+dist
+*.tsbuildinfo
+coverage
+# local-only denylist for the public-content guard (one entry per line); never commit
+.public-content-denylist
+.env
+.env.*
+!.env.example

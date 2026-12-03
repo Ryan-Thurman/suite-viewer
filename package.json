@@ -1,0 +1,79 @@
+{
+  "name": "suite-viewer",
+  "version": "0.1.0",
+  "description": "Neutral diagram view model, layout adapters and a React Flow canvas. Consumers convert their data to the view model.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./dagre": {
+      "types": "./dist/dagre.d.ts",
+      "import": "./dist/dagre.js"
+    },
+    "./elk-worker": {
+      "types": "./dist/elk-worker.d.ts",
+      "import": "./dist/elk-worker.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "scripts": {
+    "dev": "vite --config vite.demo.config.ts",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit",
+    "guard": "node scripts/check-public-content.mjs",
+    "test:guard": "node --test scripts/check-public-content.test.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:guard && pnpm guard && pnpm build",
+    "prepare": "vite build && tsc -p tsconfig.build.json"
+  },
+  "peerDependencies": {
+    "@xyflow/react": "^12.0.0",
+    "dagre": "^0.8.5",
+    "react": ">=18 <20",
+    "react-dom": ">=18 <20"
+  },
+  "peerDependenciesMeta": {
+    "dagre": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "elkjs": "^0.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@testing-library/react": "^16.3.3",
+    "@types/dagre": "^0.7.54",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@xyflow/react": "^12.12.1",
+    "dagre": "^0.8.5",
+    "jsdom": "^31.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@11.10.0"
+}

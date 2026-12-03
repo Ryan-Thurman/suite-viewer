@@ -7,7 +7,7 @@ A small TypeScript library for drawing architecture and dependency diagrams:
 - Apache-2.0 **helpers** ported from uigraph (level of detail, collapsed frames, edge offsets, auto layout),
 - a React Flow **`<GraphCanvas>`** with a CSS-variable theme.
 
-Status: 0.1.0, pre-release. The API can still change.
+Status: 0.2.0, pre-release. The API can still change.
 
 ## Install
 
@@ -46,13 +46,8 @@ const model: ViewModel = {
 />;
 ```
 
-Give the canvas a parent with a height. Run `pnpm dev` for a demo page with a synthetic model.
-
-Keyboard: Tab moves between cards in reading order (row by row for `DOWN`, column by column for `RIGHT`;
-override with `tabOrder={(a, b) => number}`), Enter or Space calls `onOpen`, and the focus ring color is
-`--vw-focus-ring`. Off-screen cards are panned into view as you Tab. Frame bodies are not Tab stops, but
-their collapse toggles are (they come before the cards in DOM order). Pass a stable `tabOrder` (module-level
-or `useCallback`): a new function each render re-sorts and re-creates the nodes.
+Give the canvas a parent with a height. Run `pnpm dev` for a demo page with synthetic data: a services view
+and a pipeline view, with highlight, export and keyboard controls.
 
 ### View model
 
@@ -61,21 +56,62 @@ or `useCallback`): a new function each render re-sorts and re-creates the nodes.
 - `VNode`: `id`, `kind` (free text, picks the renderer), `title`, optional `subtitle`, `summary`, `parent`
   (nesting), `collapsed`, `tags`, `tone`, `status`, `metrics`, `ports`, `position`/`size` (pre-laid-out),
   `links`, and an opaque `data` handed back to callbacks.
-- `VEdge`: `source`, `target`, optional `kind`, `label`, `weight`, `tone`, `style`, `direction`, `points`.
+- `VEdge`: `source`, `target`, optional `kind`, `label`, `weight`, `tone`, `style`, `direction`, `arrow`,
+  `labelVisibility`, `dimmed`, `points`.
 - `Tone`: `neutral | good | warn | bad | info | muted`. `VStatus`: `{ level, label?, score?, effect? }`.
-
-A node with `kind: "more"` and `moreOf: [ids]` is a "+N more" pseudo-node: while unexpanded, `GraphCanvas`
-leaves the listed nodes out of the layout and re-routes their edges to it; clicking it (or Enter/Space)
-expands them and calls `onExpandMore`. `title` overrides the "+N more" label. N counts the known ids in `moreOf`; a more node with none is dropped.
-Like collapsed groups, the expanded set resets when the `model` object identity changes, so keep `model` stable.
-
-`GraphCanvas` also takes `highlightIds` (everything else, and edges without both ends in the set, get the
-class `vw-dim`; frames stay lit if a descendant is highlighted) and `nodeClassName(node)` for state classes.
-Neither re-runs the layout. Dim strength is `--vw-dim-opacity`.
 
 There are no color fields. Emphasis comes from tones and tags; tones resolve to `--vw-tone-*` variables, and
 `colorOf(tag)` can return a CSS color or `var(...)` per tag. `validateViewModel(model)` returns a list of
 problems (duplicate ids, unknown parents, dangling edges).
+
+#### Edges
+
+```ts
+const edge: VEdge = {
+  id: "e2",
+  source: "orders",
+  target: "payments",
+  label: "calls",
+  style: "dashed", // "solid" (default) | "dashed" | "dotted"
+  direction: "both", // "forward" (default) | "both" | "none"
+  arrow: "open", // "closed" (default) | "open"
+  labelVisibility: "always", // shows the label even when the canvas edgeLabels is "hover"
+  tone: "info",
+};
+```
+
+Edge visuals: `style` (`solid|dashed|dotted`), `tone`, `weight`, `direction`, `arrow` (`closed|open`),
+`label`, `labelVisibility` (`always` shows it even when the canvas `edgeLabels` is `hover`) and `dimmed`
+(class `vw-dim`, opacity `--vw-dim-opacity`). Dash patterns and label colors are theme variables
+(`--vw-edge-dash`, `--vw-edge-dot`, `--vw-edge-label-*`).
+
+#### Highlight and +N more
+
+A node with `kind: "more"` and `moreOf: [ids]` is a "+N more" pseudo-node: while unexpanded, `GraphCanvas`
+leaves the listed nodes out of the layout and re-routes their edges to it; clicking it (or Enter/Space)
+expands them and calls `onExpandMore`. `title` overrides the "+N more" label; an empty title uses the
+default. N counts the known ids in `moreOf`; a more node with none is dropped. Like collapsed groups, the
+expanded set resets when the `model` object identity changes, so keep `model` stable.
+
+```ts
+{ id: "fulfil-more", kind: "more", title: "", moreOf: ["label", "handover", "track"], lane: "fulfil" }
+```
+
+`GraphCanvas` also takes `highlightIds` (everything else, and edges without both ends in the set, get the
+class `vw-dim`; frames stay lit if a descendant is highlighted; a "+N more" node stays lit if any of its
+`moreOf` ids is) and `nodeClassName(node)` for state classes. Neither re-runs the layout. Pass a stable
+`highlightIds` set for the selection you want; an empty or unset value turns dimming off.
+
+```tsx
+const highlighted = selectedId ? new Set([selectedId, ...neighbourIds(selectedId)]) : undefined;
+<GraphCanvas
+  model={model}
+  highlightIds={highlighted}
+  onExpandMore={(node) => console.log(node.moreOf)}
+/>;
+```
+
+`neighbourIds` is your own lookup over `model.edges`.
 
 ### Layout
 
@@ -85,6 +121,26 @@ import { bandLayout, byMetricDesc, createElkAdapter } from "suite-viewer";
 const elk = createElkAdapter({ workerFactory });
 const { positions, width, height, hidden } = await elk.layoutModel(model);
 const bands = bandLayout(model, { compare: byMetricDesc("files") }); // synchronous
+```
+
+Lanes (pipeline stages): declare `lanes`, put each step in one with `lane`, and pass `layout="lane"`.
+
+```tsx
+const pipeline: ViewModel = {
+  version: 1,
+  id: "pipeline",
+  lanes: [
+    { id: "intake", title: "Intake" },
+    { id: "fulfil", title: "Fulfil", hint: "Picking and dispatch" },
+  ],
+  nodes: [
+    { id: "receive", kind: "step", title: "Receive", lane: "intake" },
+    { id: "pack", kind: "step", title: "Pack", lane: "fulfil" },
+  ],
+  edges: [{ id: "e1", source: "receive", target: "pack" }],
+};
+
+<GraphCanvas model={pipeline} layout="lane" />;
 ```
 
 - ELK runs flat passes (innermost group first, then the top level with groups as fixed atoms) because ELK's
@@ -106,10 +162,21 @@ Pure functions over React Flow nodes and edges, exported from the root entry: `a
 `applyHubEdgeOffsets`, `fixEdgeHandles`, `computeFrameAutoLayout`. `applyAutoLayout` (dagre) is in
 `suite-viewer/dagre`. Frames are React Flow nodes of type `group`. See `NOTICE` for attribution.
 
-Edge visuals: `style` (`solid|dashed|dotted`), `tone`, `weight`, `direction`, `arrow` (`closed|open`),
-`label`, `labelVisibility` (`always` shows it even when the canvas `edgeLabels` is `hover`) and `dimmed`
-(class `vw-dim`, opacity `--vw-dim-opacity`). Dash patterns and label colors are theme variables
-(`--vw-edge-dash`, `--vw-edge-dot`, `--vw-edge-label-*`).
+### Keyboard
+
+Tab moves between cards in reading order (row by row for `DOWN`, column by column for `RIGHT`; override
+with `tabOrder={(a, b) => number}`), Enter or Space calls `onOpen`, and the focus ring color is
+`--vw-focus-ring`. Off-screen cards are panned into view as you Tab. Frame bodies are not Tab stops, but
+their collapse toggles are (they come before the cards in DOM order).
+
+```tsx
+const byRank = (a: VNode, b: VNode) => Number(a.data?.rank ?? 0) - Number(b.data?.rank ?? 0);
+
+<GraphCanvas model={model} tabOrder={byRank} onOpen={(node) => openDetails(node.id)} />;
+```
+
+Pass a stable `tabOrder` (module-level or `useCallback`): a new function each render re-sorts and re-creates
+the nodes.
 
 ### Export
 
@@ -120,6 +187,7 @@ background are left out (`includeBackground: true` keeps the dots).
 const ref = useRef<GraphCanvasHandle>(null);
 <GraphCanvas ref={ref} model={model} />;
 const png = await ref.current?.toPng({ scope: "diagram", pixelRatio: 2 }); // or toSvg
+ref.current?.fitView(); // fits the whole diagram into the view
 ```
 
 `scope: "viewport"` (default) captures what is on screen. `scope: "diagram"` fits all nodes into an image

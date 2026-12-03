@@ -6,9 +6,12 @@
     <title>suite-viewer demo</title>
     <style>
       html, body, #root { height: 100%; margin: 0; }
+      #root { display: flex; flex-direction: column; }
       body { font-family: system-ui, sans-serif; }
-      .bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #8884; }
-      .stage { height: calc(100% - 45px); }
+      .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #8884; }
+      .bar .hint { color: #667085; }
+      .bar .error { color: #d1383d; }
+      .stage { flex: 1; min-height: 0; }
     </style>
   </head>
   <body>

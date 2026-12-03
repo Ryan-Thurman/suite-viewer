@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Edge styles and labels: theme-driven dash patterns (`--vw-edge-dash`, `--vw-edge-dot`), `VEdge.arrow`,
+  `VEdge.labelVisibility`, `VEdge.dimmed` (`vw-dim`, `--vw-dim-opacity`), label variables
+  (`--vw-edge-label-*`), and `resolveEdgeLabel`.
+
 ## 0.1.0
 
 First version.

@@ -55,6 +55,8 @@ export interface VNode {
   summary?: string;
   /** Id of the enclosing group node (nesting). */
   parent?: string;
+  /** Id of the lane this node sits in; read by `laneLayout` (see `ViewModel.lanes`). */
+  lane?: string;
   /** Groups only: whether the group starts collapsed. */
   collapsed?: boolean;
   /** Legend and filter keys: layer, role, community, "test", ... */
@@ -108,6 +110,15 @@ export interface VGroup {
   childCount?: number;
 }
 
+/** A labeled lane (pipeline stage) for `laneLayout`. Nodes join a lane with `VNode.lane`. */
+export interface VLane {
+  id: string;
+  title: string;
+  subtitle?: string;
+  /** Longer description, shown as a tooltip on the lane header. */
+  hint?: string;
+}
+
 export interface VLegendItem {
   key: string;
   label: string;
@@ -124,6 +135,8 @@ export interface ViewModel {
   /** Optional metadata for frames; the frame itself is a VNode with kind "group". */
   groups?: VGroup[];
   legend?: VLegendItem[];
+  /** Lanes in display order, for `laneLayout`. Declared lanes stay visible when empty. */
+  lanes?: VLane[];
   /** Layout hints; positions live on nodes. */
   layout?: { direction?: "DOWN" | "RIGHT"; bounds?: Rect };
   meta?: Record<string, unknown>;

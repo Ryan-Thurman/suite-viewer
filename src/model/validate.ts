@@ -33,6 +33,20 @@ export function validateViewModel(model: unknown): ValidationIssue[] {
       bad(`nodes[${i}].parent`, `unknown parent "${n.parent}"`);
     if (n?.parent === n?.id) bad(`nodes[${i}].parent`, "a node cannot be its own parent");
   });
+  if (m.lanes !== undefined) {
+    if (!Array.isArray(m.lanes)) bad("lanes", "must be an array");
+    else {
+      const laneIds = new Set<string>();
+      m.lanes.forEach((l, i) => {
+        if (typeof l?.id !== "string" || !l.id) {
+          bad(`lanes[${i}].id`, "must be a non-empty string");
+          return;
+        }
+        if (laneIds.has(l.id)) bad(`lanes[${i}].id`, `duplicate id "${l.id}"`);
+        laneIds.add(l.id);
+      });
+    }
+  }
   const edgeIds = new Set<string>();
   m.edges!.forEach((e, i) => {
     if (typeof e?.id !== "string") {

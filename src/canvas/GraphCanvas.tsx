@@ -11,22 +11,27 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
+import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
 import type { Rect, VEdge, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { FrameNode } from "./FrameNode";
+import { LaneNode } from "./LaneNode";
 import { isFocusableNode, sortForTabOrder } from "./tabOrder";
 import { type CardData, modelToFlow, resolveEdgeLabel, type ToFlowOptions } from "./toFlow";
 
-const nodeTypes = { card: CardNode, frame: FrameNode };
+const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode };
 
 /** Key events from these elements belong to the element, not to the surrounding node. */
 const INTERACTIVE = "button, a[href], input, select, textarea, [contenteditable]";
 
 export interface GraphCanvasProps {
   model: ViewModel;
-  /** "elk": layered ELK; "band": banded DAG grid; "preset": use node.position and node.size. */
-  layout?: "elk" | "band" | "preset";
+  /**
+   * "elk": layered ELK; "band": banded DAG grid; "lane": labeled lanes (`model.lanes`, `node.lane`);
+   * "preset": use node.position and node.size.
+   */
+  layout?: "elk" | "band" | "lane" | "preset";
   /** Runs ELK in a Web Worker. Without it ELK runs on the main thread. */
   workerFactory?: ElkWorkerFactory;
   onSelect?: (node: VNode | null) => void;
@@ -120,7 +125,9 @@ function Inner({
           ? await adapter.layoutModel(effective)
           : layout === "band"
             ? bandLayout(effective)
-            : presetLayout(effective);
+            : layout === "lane"
+              ? laneLayout(effective)
+              : presetLayout(effective);
       if (live) setFlow(modelToFlow(effective, result, opts));
     })().catch((err) => console.error("suite-viewer: layout failed", err));
     return () => {
@@ -128,10 +135,13 @@ function Inner({
     };
   }, [effective, layout, adapter, colorOf, edgeLabels, toggle, model.layout?.direction]);
 
-  // Tab order is DOM order, which follows this array order.
+  // Tab order is DOM order, which follows this array order. Lane layouts default to RIGHT
+  // (read lane by lane), matching laneLayout's own default.
+  const readingDirection =
+    model.layout?.direction ?? (layout === "lane" ? ("RIGHT" as const) : undefined);
   const ordered = useMemo(
-    () => sortForTabOrder(flow.nodes, { direction: model.layout?.direction, tabOrder }),
-    [flow.nodes, model.layout?.direction, tabOrder],
+    () => sortForTabOrder(flow.nodes, { direction: readingDirection, tabOrder }),
+    [flow.nodes, readingDirection, tabOrder],
   );
   const nodes = useMemo(
     () =>

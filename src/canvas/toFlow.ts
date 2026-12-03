@@ -1,6 +1,6 @@
 import { type Edge, MarkerType, type Node } from "@xyflow/react";
-import type { LayoutResult } from "../layout/types";
-import type { Tone, VEdge, ViewModel, VNode } from "../model/types";
+import type { LaneBox, LayoutResult } from "../layout/types";
+import type { Tone, VEdge, ViewModel, VLane, VNode } from "../model/types";
 
 export interface CardData extends Record<string, unknown> {
   node: VNode;
@@ -15,6 +15,18 @@ export interface FrameData extends Record<string, unknown> {
   onToggle?: (id: string) => void;
 }
 
+export interface LaneData extends Record<string, unknown> {
+  lane: VLane;
+  /** Number of steps (nodes) in the lane. */
+  count: number;
+  /** RIGHT: lane is a column with a header on top. DOWN: lane is a row with a header on the left. */
+  direction: "DOWN" | "RIGHT";
+  /** Position in lane order; drives the alternating background. */
+  index: number;
+  /** Header thickness in px (height for RIGHT, width for DOWN). */
+  headerSize: number;
+}
+
 export interface ToFlowOptions {
   /** Maps a tag (first tag wins) to a CSS color or `var(...)`. */
   colorOf?: (tag: string) => string | undefined;
@@ -24,6 +36,32 @@ export interface ToFlowOptions {
 }
 
 const toneVar = (tone: Tone | undefined) => (tone ? `var(--vw-tone-${tone})` : "var(--vw-edge)");
+
+const LANE_Z = -2; // below frames (-1) and cards
+
+function laneNode(box: LaneBox, index: number, direction: "DOWN" | "RIGHT"): Node {
+  const { rect } = box;
+  return {
+    id: `vw-lane:${box.lane.id}`,
+    type: "lane",
+    position: { x: rect.x, y: rect.y },
+    width: rect.width,
+    height: rect.height,
+    initialWidth: rect.width,
+    initialHeight: rect.height,
+    zIndex: LANE_Z,
+    selectable: false,
+    focusable: false,
+    draggable: false,
+    data: {
+      lane: box.lane,
+      count: box.count,
+      direction,
+      index,
+      headerSize: box.headerSize,
+    } satisfies LaneData,
+  };
+}
 
 const markerType = (e: VEdge) => (e.arrow === "open" ? MarkerType.Arrow : MarkerType.ArrowClosed);
 
@@ -65,7 +103,11 @@ export function modelToFlow(
   for (const n of model.nodes)
     if (n.parent) childCount.set(n.parent, (childCount.get(n.parent) ?? 0) + 1);
 
-  const nodes: Node[] = [];
+  // Lane layouts decide the flow axis, which also sets the card handle sides.
+  const direction = layout.laneDirection ?? options.direction;
+  const nodes: Node[] = (layout.lanes ?? []).map((box, index) =>
+    laneNode(box, index, layout.laneDirection ?? "RIGHT"),
+  );
   const shown = new Set<string>();
   for (const n of model.nodes) {
     const rect = layout.positions.get(n.id);
@@ -104,7 +146,7 @@ export function modelToFlow(
         type: "card",
         ariaRole: "button",
         ariaLabel: n.subtitle ? `${n.title}, ${n.subtitle}` : n.title,
-        data: { node: n, color, vertical: options.direction !== "RIGHT" } satisfies CardData,
+        data: { node: n, color, vertical: direction !== "RIGHT" } satisfies CardData,
       });
     }
   }

@@ -113,6 +113,56 @@ describe("modelToFlow", () => {
   });
 });
 
+describe("modelToFlow lanes", () => {
+  const lanes = [
+    {
+      lane: { id: "a", title: "A" },
+      rect: { x: 0, y: 0, width: 300, height: 400 },
+      count: 1,
+      headerSize: 64,
+    },
+  ];
+  const m = {
+    version: 1 as const,
+    id: "m",
+    nodes: [{ id: "n", kind: "x", title: "N", lane: "a" }],
+    edges: [],
+  };
+  const positions = new Map([["n", { x: 16, y: 80, width: 200, height: 100 }]]);
+
+  it("emits inert background lane nodes", () => {
+    const { nodes } = modelToFlow(m, {
+      positions,
+      width: 300,
+      height: 400,
+      lanes,
+      laneDirection: "DOWN",
+    });
+    const lane = nodes.find((n) => n.type === "lane")!;
+    expect(lane.zIndex).toBe(-2);
+    expect(lane.selectable).toBe(false);
+    expect(lane.draggable).toBe(false);
+    expect((nodes.find((n) => n.type === "card")!.data as { vertical: boolean }).vertical).toBe(
+      true,
+    );
+  });
+
+  it("uses the lane direction for card handles and tolerates no lanes", () => {
+    const right = modelToFlow(m, { positions, width: 1, height: 1, lanes, laneDirection: "RIGHT" });
+    expect(
+      (right.nodes.find((n) => n.type === "card")!.data as { vertical: boolean }).vertical,
+    ).toBe(false);
+    const none = modelToFlow(m, {
+      positions,
+      width: 1,
+      height: 1,
+      lanes: [],
+      laneDirection: "RIGHT",
+    });
+    expect(none.nodes.map((n) => n.type)).toEqual(["card"]);
+  });
+});
+
 describe("GraphCanvas", () => {
   it("renders one card per top-level node with the band layout", async () => {
     const { container } = render(
@@ -125,6 +175,39 @@ describe("GraphCanvas", () => {
     );
     expect(container.querySelector(".vw-root")).not.toBeNull();
     expect(container.querySelector(".vw-card-title")?.textContent).toBeTruthy();
+  });
+
+  it("renders lane headers with titles and counts, and left/right handles for RIGHT lanes", async () => {
+    const model = {
+      version: 1 as const,
+      id: "lanes",
+      lanes: [
+        { id: "build", title: "Build", hint: "Compile things" },
+        { id: "ship", title: "Ship", subtitle: "Release" },
+      ],
+      nodes: [
+        { id: "a", kind: "step", title: "Compile", lane: "build" },
+        { id: "b", kind: "step", title: "Package", lane: "build" },
+        { id: "c", kind: "step", title: "Publish", lane: "ship" },
+      ],
+      edges: [{ id: "e", source: "b", target: "c" }],
+    };
+    const { container } = render(
+      <div style={{ width: 800, height: 600 }}>
+        <GraphCanvas model={model} layout="lane" minimap={false} />
+      </div>,
+    );
+    await waitFor(() => expect(container.querySelectorAll(".vw-lane").length).toBe(2));
+    const titles = [...container.querySelectorAll(".vw-lane-title")].map((e) => e.textContent);
+    expect(titles).toEqual(["Build2", "Ship1"]);
+    expect(container.querySelector(".vw-lane-head")?.getAttribute("title")).toBe("Compile things");
+    expect(container.querySelector(".vw-lane-subtitle")?.textContent).toBe("Release");
+    expect(container.querySelectorAll(".vw-card").length).toBe(3);
+    expect(container.querySelector(".react-flow__handle-left")).not.toBeNull();
+    expect(container.querySelector(".react-flow__handle-top")).toBeNull();
+    // Tab order reads lane by lane (column-major) when the model sets no direction.
+    const order = [...container.querySelectorAll(".vw-card-title")].map((e) => e.textContent);
+    expect(order).toEqual(["Compile", "Package", "Publish"]);
   });
 });
 

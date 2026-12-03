@@ -75,7 +75,7 @@ export function modelToFlow(
     } else {
       nodes.push({
         ...base,
-        type: "card",
+        type: n.kind === "more" ? "more" : "card",
         data: { node: n, color, vertical: options.direction !== "RIGHT" } satisfies CardData,
       });
     }

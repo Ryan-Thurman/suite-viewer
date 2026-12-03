@@ -11,12 +11,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
 import type { LayoutResult } from "../layout/types";
+import { applyMoreNodes } from "../model/more";
 import type { Rect, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { FrameNode } from "./FrameNode";
+import { MoreNode } from "./MoreNode";
+import { applyOverlay, type OverlayOptions } from "./overlay";
 import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
 
-const nodeTypes = { card: CardNode, frame: FrameNode };
+const nodeTypes = { card: CardNode, frame: FrameNode, more: MoreNode };
 
 export interface GraphCanvasProps {
   model: ViewModel;
@@ -28,6 +31,17 @@ export interface GraphCanvasProps {
   /** Enter or Space on a focused node. */
   onOpen?: (node: VNode) => void;
   selectedId?: string;
+  /**
+   * Ids to keep at full strength: every other card and every edge without both endpoints in the
+   * set gets the class `vw-dim`. A frame is dimmed unless it or a descendant is highlighted; a
+   * "+N more" node counts as highlighted when any of its `moreOf` ids is. Unset or empty: no dimming.
+   * Changing it does not re-run the layout.
+   */
+  highlightIds?: OverlayOptions["highlightIds"];
+  /** Extra class per node, for state such as path or selected. Merged with existing classes; no relayout. */
+  nodeClassName?: OverlayOptions["nodeClassName"];
+  /** A "+N more" node was clicked (or Enter/Space) and its members are now shown. */
+  onExpandMore?: (node: VNode) => void;
   colorOf?: ToFlowOptions["colorOf"];
   edgeLabels?: ToFlowOptions["edgeLabels"];
   minimap?: boolean;
@@ -58,6 +72,9 @@ function Inner({
   onSelect,
   onOpen,
   selectedId,
+  highlightIds,
+  nodeClassName,
+  onExpandMore,
   colorOf,
   edgeLabels = "hover",
   minimap = true,
@@ -66,6 +83,7 @@ function Inner({
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(model.nodes.filter((n) => n.collapsed).map((n) => n.id)),
   );
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [flow, setFlow] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [hover, setHover] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -73,7 +91,17 @@ function Inner({
   // Model changes reset the collapsed set to the model's defaults.
   useEffect(() => {
     setCollapsed(new Set(model.nodes.filter((n) => n.collapsed).map((n) => n.id)));
+    setExpanded((prev) => (prev.size ? new Set() : prev));
   }, [model]);
+
+  const expandMore = useCallback(
+    (node: VNode) => {
+      setExpanded((prev) => new Set(prev).add(node.id));
+      onExpandMore?.(node);
+    },
+    [onExpandMore],
+  );
+  const moreModel = useMemo(() => applyMoreNodes(model, expanded), [model, expanded]);
 
   const toggle = useCallback((id: string) => {
     setCollapsed((prev) => {
@@ -84,8 +112,11 @@ function Inner({
   }, []);
 
   const effective = useMemo<ViewModel>(
-    () => ({ ...model, nodes: model.nodes.map((n) => ({ ...n, collapsed: collapsed.has(n.id) })) }),
-    [model, collapsed],
+    () => ({
+      ...moreModel,
+      nodes: moreModel.nodes.map((n) => ({ ...n, collapsed: collapsed.has(n.id) })),
+    }),
+    [moreModel, collapsed],
   );
 
   const adapter = useMemo(() => createElkAdapter({ workerFactory }), [workerFactory]);
@@ -113,18 +144,22 @@ function Inner({
     };
   }, [effective, layout, adapter, colorOf, edgeLabels, toggle, model.layout?.direction]);
 
+  const overlaid = useMemo(
+    () => applyOverlay(flow, { highlightIds, nodeClassName, modelNodes: effective.nodes }),
+    [flow, highlightIds, nodeClassName, effective.nodes],
+  );
   const nodes = useMemo(
-    () => flow.nodes.map((n) => ({ ...n, selected: n.id === selectedId })),
-    [flow.nodes, selectedId],
+    () => overlaid.nodes.map((n) => ({ ...n, selected: n.id === selectedId })),
+    [overlaid.nodes, selectedId],
   );
   const edges = useMemo(
     () =>
-      flow.edges.map((e) =>
+      overlaid.edges.map((e) =>
         edgeLabels === "hover" && hover && (e.source === hover || e.target === hover)
           ? { ...e, label: (e.data as { label?: string } | undefined)?.label }
           : e,
       ),
-    [flow.edges, edgeLabels, hover],
+    [overlaid.edges, edgeLabels, hover],
   );
 
   // MiniMap fills do not resolve CSS variables reliably: read the live value once.
@@ -148,20 +183,25 @@ function Inner({
         fitView
         minZoom={0.05}
         onlyRenderVisibleElements
-        onNodeClick={(_, n) => onSelect?.((n.data as Partial<CardData>).node ?? null)}
+        onNodeClick={(_, n) => {
+          const node = (n.data as Partial<CardData>).node;
+          if (node?.kind === "more") return expandMore(node);
+          onSelect?.(node ?? null);
+        }}
         onPaneClick={() => onSelect?.(null)}
         onNodeMouseEnter={(_, n) => setHover(n.id)}
         onNodeMouseLeave={() => setHover(null)}
         onNodeDoubleClick={(_, n) => {
           const node = (n.data as Partial<CardData>).node;
-          if (node) onOpen?.(node);
+          if (node && node.kind !== "more") onOpen?.(node);
         }}
         onKeyDown={(ev) => {
           if (ev.key !== "Enter" && ev.key !== " ") return;
           const el = (ev.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
           const node = nodes.find((n) => n.id === el?.dataset.id);
           const vnode = (node?.data as Partial<CardData> | undefined)?.node;
-          if (vnode) onOpen?.(vnode);
+          if (vnode?.kind === "more") expandMore(vnode);
+          else if (vnode) onOpen?.(vnode);
         }}
         proOptions={{ hideAttribution: true }}
       >

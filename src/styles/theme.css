@@ -22,6 +22,7 @@
   --vw-tone-info: #2f80ed;
   --vw-tone-muted: #b6bcc8;
   --vw-radius: 8px;
+  --vw-dim-opacity: 0.25;
   --vw-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --vw-font-size-caption: 11px;
   --vw-font-size-body: 13px;

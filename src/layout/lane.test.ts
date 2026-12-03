@@ -121,4 +121,15 @@ describe("laneLayout", () => {
     const empty = laneLayout({ version: 1, id: "e", nodes: [], edges: [] });
     expect(empty).toMatchObject({ width: 0, lanes: [] });
   });
+
+  it("ignores explicitly undefined options and group nodes", () => {
+    const r = laneLayout(
+      { ...model, nodes: [...model.nodes, node("frame", "build", { kind: "group" })] },
+      { nodeWidth: undefined, stepGap: undefined, direction: undefined },
+    );
+    expect(r.positions.has("frame")).toBe(false);
+    expect(r.lanes![0].count).toBe(3);
+    for (const rect of r.positions.values())
+      expect(Number.isFinite(rect.x + rect.y + rect.width)).toBe(true);
+  });
 });

@@ -55,6 +55,56 @@ describe("modelToFlow", () => {
   });
 });
 
+describe("modelToFlow lanes", () => {
+  const lanes = [
+    {
+      lane: { id: "a", title: "A" },
+      rect: { x: 0, y: 0, width: 300, height: 400 },
+      count: 1,
+      headerSize: 64,
+    },
+  ];
+  const m = {
+    version: 1 as const,
+    id: "m",
+    nodes: [{ id: "n", kind: "x", title: "N", lane: "a" }],
+    edges: [],
+  };
+  const positions = new Map([["n", { x: 16, y: 80, width: 200, height: 100 }]]);
+
+  it("emits inert background lane nodes", () => {
+    const { nodes } = modelToFlow(m, {
+      positions,
+      width: 300,
+      height: 400,
+      lanes,
+      laneDirection: "DOWN",
+    });
+    const lane = nodes.find((n) => n.type === "lane")!;
+    expect(lane.zIndex).toBe(-2);
+    expect(lane.selectable).toBe(false);
+    expect(lane.draggable).toBe(false);
+    expect((nodes.find((n) => n.type === "card")!.data as { vertical: boolean }).vertical).toBe(
+      true,
+    );
+  });
+
+  it("uses the lane direction for card handles and tolerates no lanes", () => {
+    const right = modelToFlow(m, { positions, width: 1, height: 1, lanes, laneDirection: "RIGHT" });
+    expect(
+      (right.nodes.find((n) => n.type === "card")!.data as { vertical: boolean }).vertical,
+    ).toBe(false);
+    const none = modelToFlow(m, {
+      positions,
+      width: 1,
+      height: 1,
+      lanes: [],
+      laneDirection: "RIGHT",
+    });
+    expect(none.nodes.map((n) => n.type)).toEqual(["card"]);
+  });
+});
+
 describe("GraphCanvas", () => {
   it("renders one card per top-level node with the band layout", async () => {
     const { container } = render(

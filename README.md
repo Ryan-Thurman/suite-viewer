@@ -79,7 +79,8 @@ const bands = bandLayout(model, { compare: byMetricDesc("files") }); // synchron
 - `laneLayout(model, { direction })` places nodes in labeled lanes: declare `model.lanes` (`{ id, title, subtitle?, hint? }`)
   and set `node.lane`. RIGHT (default) makes lanes columns with steps stacked top to bottom; DOWN makes lanes rows.
   Empty declared lanes stay, undeclared lane ids are appended, and nodes without a lane go in a final
-  "Unassigned" lane. `GraphCanvas layout="lane"` draws the lane backgrounds and headers.
+  "Unassigned" lane. Groups (`kind: "group"`) are ignored, and handles follow the lane direction, so an edge
+  between two steps of the same lane loops sideways (a known limit). `GraphCanvas layout="lane"` draws the lane backgrounds and headers.
 - React Flow note: controlled nodes never get measured sizes, so the canvas sets `initialWidth` and
   `initialHeight` on every node; without them the MiniMap renders blank.
 

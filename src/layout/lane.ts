@@ -34,7 +34,9 @@ const DEFAULTS = { nodeWidth: 240, nodeHeight: 132, laneGap: 24, stepGap: 40, pa
  * position along the flow axis, and its order inside the lane fixes the position
  * across it (see `LaneLayoutOptions.direction`). Synchronous, like `bandLayout`.
  *
- * - Lays out top-level nodes only (no `parent`); edges play no part in placement.
+ * - Lays out top-level nodes only (no `parent`) and ignores `kind: "group"` nodes, so groups and
+ *   their frames do not appear. Edges play no part in placement. Handles follow the lane
+ *   direction, so an edge between two steps of the same lane loops sideways (a known limit).
  * - Declared lanes (`model.lanes`) keep their order and stay visible when empty.
  * - A lane id used by a node but not declared is appended in first-seen order,
  *   with its id as the title.
@@ -46,9 +48,15 @@ const DEFAULTS = { nodeWidth: 240, nodeHeight: 132, laneGap: 24, stepGap: 40, pa
 export function laneLayout(model: ViewModel, options: LaneLayoutOptions = {}): LayoutResult {
   const direction = options.direction ?? model.layout?.direction ?? "RIGHT";
   const right = direction === "RIGHT";
-  const o = { ...DEFAULTS, ...options };
-  const header = options.headerSize ?? (right ? 64 : 160);
-  const laneOf = options.laneOf ?? ((n: VNode) => n.lane);
+  // An explicit `undefined` must not override a default.
+  const o = {
+    ...DEFAULTS,
+    ...(Object.fromEntries(
+      Object.entries(options).filter(([, v]) => v !== undefined),
+    ) as LaneLayoutOptions),
+  };
+  const header = o.headerSize ?? (right ? 64 : 160);
+  const laneOf = o.laneOf ?? ((n: VNode) => n.lane);
 
   const lanes: VLane[] = [];
   const members = new Map<string, VNode[]>();
@@ -60,7 +68,7 @@ export function laneLayout(model: ViewModel, options: LaneLayoutOptions = {}): L
 
   const loose: VNode[] = [];
   for (const n of model.nodes) {
-    if (n.parent) continue;
+    if (n.parent || n.kind === "group") continue;
     const id = laneOf(n);
     if (id === undefined || id === "") loose.push(n);
     else {
@@ -86,7 +94,7 @@ export function laneLayout(model: ViewModel, options: LaneLayoutOptions = {}): L
       ? { x: offset, y: 0, width: thickness, height: length }
       : { x: 0, y: offset, width: length, height: thickness };
     const nodes = members.get(lane.id)!;
-    const ordered = options.compare ? nodes.slice().sort(options.compare) : nodes;
+    const ordered = o.compare ? nodes.slice().sort(o.compare) : nodes;
     ordered.forEach((n, k) => {
       const along = header + o.padding + k * (stepSize + o.stepGap);
       positions.set(

@@ -205,6 +205,13 @@
   font-size: var(--vw-font-size-title);
   font-weight: 600;
   color: var(--vw-text-strong);
+  min-width: 0;
+}
+.vw-lane-title > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .vw-lane-count,
 .vw-lane-subtitle {

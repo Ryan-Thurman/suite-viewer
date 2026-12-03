@@ -51,3 +51,66 @@ export const tagColors: Record<string, string> = {
   backend: "var(--vw-tone-good)",
   edge: "var(--vw-accent)",
 };
+
+// Pipeline view: five lanes of invented stage and step names, for layout="lane".
+const step = (id: string, title: string, lane: string, extra: Partial<VNode> = {}): VNode => ({
+  id,
+  kind: "step",
+  title,
+  subtitle: "step",
+  lane,
+  ...extra,
+});
+
+export const pipelineModel: ViewModel = {
+  version: 1,
+  id: "pipeline",
+  title: "Demo pipeline",
+  layout: { direction: "RIGHT" },
+  lanes: [
+    { id: "intake", title: "Intake", hint: "Requests arrive and are recorded." },
+    { id: "validate", title: "Validate", subtitle: "rules" },
+    { id: "price", title: "Price" },
+    { id: "fulfil", title: "Fulfil", subtitle: "three steps folded" },
+    { id: "notify", title: "Notify" },
+  ],
+  nodes: [
+    step("receive", "Receive request", "intake"),
+    step("log", "Log request", "intake"),
+    step("dedupe", "Drop duplicates", "intake", { tone: "muted" }),
+    step("schema", "Check schema", "validate"),
+    step("rules", "Apply rules", "validate", { status: { level: "warn", label: "review" } }),
+    step("quote", "Quote price", "price"),
+    step("discount", "Apply discount", "price"),
+    step("pick", "Pick items", "fulfil"),
+    step("pack", "Pack items", "fulfil"),
+    // Hidden until the "+3 more" node is clicked.
+    step("label", "Print label", "fulfil"),
+    step("handover", "Hand over", "fulfil"),
+    step("track", "Track parcel", "fulfil"),
+    {
+      id: "fulfil-more",
+      kind: "more",
+      title: "",
+      moreOf: ["label", "handover", "track"],
+      lane: "fulfil",
+    },
+    step("email", "Send email", "notify"),
+    step("close", "Close ticket", "notify", { tone: "good" }),
+  ],
+  edges: [
+    { id: "p1", source: "receive", target: "log", style: "solid" },
+    { id: "p2", source: "log", target: "schema", label: "validate", labelVisibility: "always" },
+    { id: "p3", source: "dedupe", target: "schema", style: "dashed" },
+    { id: "p4", source: "schema", target: "rules", arrow: "open" },
+    { id: "p5", source: "rules", target: "quote", style: "dotted", tone: "info" },
+    { id: "p6", source: "quote", target: "discount" },
+    { id: "p7", source: "discount", target: "pick", arrow: "open", label: "priced" },
+    { id: "p8", source: "pick", target: "pack" },
+    { id: "p9", source: "pack", target: "label", style: "dotted" },
+    { id: "p10", source: "label", target: "handover" },
+    { id: "p11", source: "handover", target: "track" },
+    { id: "p12", source: "track", target: "email", style: "dashed", tone: "good" },
+    { id: "p13", source: "email", target: "close", arrow: "open" },
+  ],
+};

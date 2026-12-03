@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+Lanes, edge styles, highlight and "+N more", keyboard navigation and export. All view-model
+additions are optional; 0.1.0 models render unchanged.
 
 - SVG and PNG export: `ref` handle on `GraphCanvas` (`toSvg`, `toPng`, `fitView`), viewport or whole-diagram scope, plus pure `toSvg`/`toPng`. Adds the `html-to-image` dependency.
 - `GraphCanvas` `highlightIds` dims everything else with the class `vw-dim` (`--vw-dim-opacity`), plus a
@@ -12,6 +15,7 @@
 - Edge styles and labels: theme-driven dash patterns (`--vw-edge-dash`, `--vw-edge-dot`), `VEdge.arrow`,
   `VEdge.labelVisibility`, `VEdge.dimmed` (`vw-dim`, `--vw-dim-opacity`), label variables
   (`--vw-edge-label-*`), and `resolveEdgeLabel`.
+- Docs: README sections and demo views (services and pipeline) for each feature.
 
 ## 0.1.0
 

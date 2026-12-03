@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- SVG and PNG export: `ref` handle on `GraphCanvas` (`toSvg`, `toPng`, `fitView`), viewport or whole-diagram scope, plus pure `toSvg`/`toPng`. Adds the `html-to-image` dependency.
+
 ## 0.1.0
 
 First version.

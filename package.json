@@ -53,7 +53,8 @@
     }
   },
   "dependencies": {
-    "elkjs": "^0.9.3"
+    "elkjs": "^0.9.3",
+    "html-to-image": "^1.11.13"
   },
   "engines": {
     "node": ">=22"

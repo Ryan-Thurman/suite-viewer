@@ -6,13 +6,24 @@ import {
   type Node,
   ReactFlow,
   ReactFlowProvider,
+  useReactFlow,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
 import type { LayoutResult } from "../layout/types";
 import type { Rect, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
+import { type ExportOptions, toPng, toSvg } from "./export";
 import { FrameNode } from "./FrameNode";
 import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
 
@@ -33,7 +44,24 @@ export interface GraphCanvasProps {
   minimap?: boolean;
   controls?: boolean;
   className?: string;
+  /** Receives the imperative export handle. */
+  ref?: Ref<GraphCanvasHandle>;
 }
+
+/** Imperative API of `GraphCanvas`, available through its `ref`. */
+export interface GraphCanvasHandle {
+  /**
+   * SVG data URL of the canvas. "diagram" scope temporarily renders every node (the canvas only renders
+   * visible ones), waits a few frames, captures, then restores.
+   */
+  toSvg(options?: Omit<ExportOptions, "bounds">): Promise<string>;
+  /** PNG data URL of the canvas. Same scope handling as `toSvg`. */
+  toPng(options?: Omit<ExportOptions, "bounds">): Promise<string>;
+  /** Fits the whole diagram into the view. */
+  fitView(): void;
+}
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 function presetLayout(model: ViewModel): LayoutResult {
   const positions = new Map<string, Rect>();
@@ -52,6 +80,7 @@ function presetLayout(model: ViewModel): LayoutResult {
 }
 
 function Inner({
+  handleRef,
   model,
   layout = "elk",
   workerFactory,
@@ -62,13 +91,41 @@ function Inner({
   edgeLabels = "hover",
   minimap = true,
   controls = true,
-}: GraphCanvasProps) {
+}: Omit<GraphCanvasProps, "ref"> & { handleRef?: Ref<GraphCanvasHandle> }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(model.nodes.filter((n) => n.collapsed).map((n) => n.id)),
   );
   const [flow, setFlow] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [hover, setHover] = useState<string | null>(null);
+  const [renderAll, setRenderAll] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const rf = useReactFlow();
+
+  useImperativeHandle(handleRef, () => {
+    const run = async (
+      fn: typeof toSvg,
+      options: Omit<ExportOptions, "bounds"> = {},
+    ): Promise<string> => {
+      const root = rootRef.current;
+      if (!root) throw new Error("suite-viewer: canvas is not mounted");
+      if (options.scope !== "diagram") return fn(root, options);
+      // onlyRenderVisibleElements leaves off-screen nodes out of the DOM: render all for the capture.
+      setRenderAll(true);
+      try {
+        await nextFrame();
+        await nextFrame();
+        const bounds = rf.getNodesBounds(rf.getNodes().filter((n) => !n.hidden));
+        return await fn(root, { ...options, bounds });
+      } finally {
+        setRenderAll(false);
+      }
+    };
+    return {
+      toSvg: (o) => run(toSvg, o),
+      toPng: (o) => run(toPng, o),
+      fitView: () => void rf.fitView(),
+    };
+  }, [rf]);
 
   // Model changes reset the collapsed set to the model's defaults.
   useEffect(() => {
@@ -147,7 +204,7 @@ function Inner({
         nodesConnectable={false}
         fitView
         minZoom={0.05}
-        onlyRenderVisibleElements
+        onlyRenderVisibleElements={!renderAll}
         onNodeClick={(_, n) => onSelect?.((n.data as Partial<CardData>).node ?? null)}
         onPaneClick={() => onSelect?.(null)}
         onNodeMouseEnter={(_, n) => setHover(n.id)}
@@ -173,11 +230,16 @@ function Inner({
   );
 }
 
-/** Renders a view model on React Flow. Import "suite-viewer/styles.css" once. */
-export function GraphCanvas(props: GraphCanvasProps) {
-  return (
-    <ReactFlowProvider>
-      <Inner {...props} />
-    </ReactFlowProvider>
-  );
-}
+/**
+ * Renders a view model on React Flow. Import "suite-viewer/styles.css" once. Pass a `ref` to get a
+ * `GraphCanvasHandle` for SVG and PNG export.
+ */
+export const GraphCanvas = forwardRef<GraphCanvasHandle, Omit<GraphCanvasProps, "ref">>(
+  function GraphCanvas(props, ref) {
+    return (
+      <ReactFlowProvider>
+        <Inner {...props} handleRef={ref} />
+      </ReactFlowProvider>
+    );
+  },
+);

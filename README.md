@@ -18,7 +18,7 @@ pnpm add github:Ryan-Thurman/suite-viewer @xyflow/react
 ```
 
 Peers: `react` and `react-dom` `>=18 <20`, `@xyflow/react` `^12`. `dagre` is an optional peer, needed only for
-`suite-viewer/dagre`. `elkjs` is a regular dependency.
+`suite-viewer/dagre`. `elkjs` and `html-to-image` (export) are regular dependencies.
 
 ## Use
 
@@ -85,6 +85,27 @@ Pure functions over React Flow nodes and edges, exported from the root entry: `a
 `resolveVisibleDepth`, `applyCollapsedFrames`, `applyLabelCollisionOffsets`, `applyParallelEdgeOffsets`,
 `applyHubEdgeOffsets`, `fixEdgeHandles`, `computeFrameAutoLayout`. `applyAutoLayout` (dagre) is in
 `suite-viewer/dagre`. Frames are React Flow nodes of type `group`. See `NOTICE` for attribution.
+
+### Export
+
+Pass a `ref` to `GraphCanvas` to export SVG or PNG data URLs. MiniMap, Controls, panels and the dotted
+background are left out (`includeBackground: true` keeps the dots).
+
+```tsx
+const ref = useRef<GraphCanvasHandle>(null);
+<GraphCanvas ref={ref} model={model} />;
+const png = await ref.current?.toPng({ scope: "diagram", pixelRatio: 2 }); // or toSvg
+```
+
+`scope: "viewport"` (default) captures what is on screen. `scope: "diagram"` fits all nodes into an image
+(`padding`, `maxWidth`, `maxHeight`). Because the canvas uses `onlyRenderVisibleElements`, the handle
+renders every node for a couple of frames before capturing, then restores the mode. The background
+defaults to the resolved `--vw-canvas`, so light and dark themes export correctly (`background:
+"transparent"` is allowed). The pure `toSvg(root, options)` and `toPng(root, options)` are exported too
+(diagram scope then needs `options.bounds`). Limits: web fonts are fetched and embedded by
+`html-to-image` and may fail on cross-origin CSS; cross-origin images without CORS headers are not
+captured; very large diagrams are capped by browser canvas limits. Not verified in a real browser here
+(jsdom tests mock `html-to-image`).
 
 ### Theming
 

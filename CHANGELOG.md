@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SVG and PNG export: `ref` handle on `GraphCanvas` (`toSvg`, `toPng`, `fitView`), viewport or whole-diagram scope, plus pure `toSvg`/`toPng`. Adds the `html-to-image` dependency.
 - `GraphCanvas` `highlightIds` dims everything else with the class `vw-dim` (`--vw-dim-opacity`), plus a
   `nodeClassName` hook; both are a mapping step with no relayout. New "+N more" pseudo-node (`kind: "more"`,
   `VNode.moreOf`, `MoreNode`, `applyMoreNodes`) that expands on click, with an `onExpandMore` callback.

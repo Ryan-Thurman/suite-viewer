@@ -18,7 +18,7 @@ pnpm add github:Ryan-Thurman/suite-viewer @xyflow/react
 ```
 
 Peers: `react` and `react-dom` `>=18 <20`, `@xyflow/react` `^12`. `dagre` is an optional peer, needed only for
-`suite-viewer/dagre`. `elkjs` is a regular dependency.
+`suite-viewer/dagre`. `elkjs` and `html-to-image` (export) are regular dependencies.
 
 ## Use
 
@@ -110,6 +110,27 @@ Edge visuals: `style` (`solid|dashed|dotted`), `tone`, `weight`, `direction`, `a
 `label`, `labelVisibility` (`always` shows it even when the canvas `edgeLabels` is `hover`) and `dimmed`
 (class `vw-dim`, opacity `--vw-dim-opacity`). Dash patterns and label colors are theme variables
 (`--vw-edge-dash`, `--vw-edge-dot`, `--vw-edge-label-*`).
+
+### Export
+
+Pass a `ref` to `GraphCanvas` to export SVG or PNG data URLs. MiniMap, Controls, panels and the dotted
+background are left out (`includeBackground: true` keeps the dots).
+
+```tsx
+const ref = useRef<GraphCanvasHandle>(null);
+<GraphCanvas ref={ref} model={model} />;
+const png = await ref.current?.toPng({ scope: "diagram", pixelRatio: 2 }); // or toSvg
+```
+
+`scope: "viewport"` (default) captures what is on screen. `scope: "diagram"` fits all nodes into an image
+(`padding`, `maxWidth`, `maxHeight`). Because the canvas uses `onlyRenderVisibleElements`, the handle
+renders every node for a couple of frames before capturing, then restores the mode. The background
+defaults to the resolved `--vw-canvas`, so light and dark themes export correctly (`background:
+"transparent"` is allowed). The pure `toSvg(root, options)` and `toPng(root, options)` are exported too
+(diagram scope then needs `options.bounds`). The current selection and hover state are captured as shown, and diagram scope throws on an empty diagram. Limits: web fonts are fetched and embedded by
+`html-to-image` and may fail on cross-origin CSS; cross-origin images without CORS headers are not
+captured; very large diagrams are capped by browser canvas limits. Not verified in a real browser here
+(jsdom tests mock `html-to-image`).
 
 ### Theming
 

@@ -1,6 +1,15 @@
 export { CardNode } from "./CardNode";
+export {
+  computeDiagramFrame,
+  type DiagramFrame,
+  type ExportOptions,
+  type ExportScope,
+  exportFilter,
+  toPng,
+  toSvg,
+} from "./export";
 export { FrameNode } from "./FrameNode";
-export { GraphCanvas, type GraphCanvasProps } from "./GraphCanvas";
+export { GraphCanvas, type GraphCanvasHandle, type GraphCanvasProps } from "./GraphCanvas";
 export { LaneNode } from "./LaneNode";
 export { MoreNode } from "./MoreNode";
 export { applyOverlay, type OverlayOptions } from "./overlay";

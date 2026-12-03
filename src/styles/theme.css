@@ -15,6 +15,9 @@
   --vw-accent: #3b6cf6;
   --vw-edge: #98a2b3;
   --vw-dot: #d0d5dd;
+  /* Lane backgrounds derive from --vw-panel-2, so they follow light and dark automatically. */
+  --vw-lane-bg: color-mix(in srgb, var(--vw-panel-2) 45%, transparent);
+  --vw-lane-bg-alt: color-mix(in srgb, var(--vw-panel-2) 90%, transparent);
   --vw-tone-neutral: #98a2b3;
   --vw-tone-good: #1f9d55;
   --vw-tone-warn: #c98a0a;

@@ -68,4 +68,34 @@ describe("GraphCanvas", () => {
     expect(container.querySelector(".vw-root")).not.toBeNull();
     expect(container.querySelector(".vw-card-title")?.textContent).toBeTruthy();
   });
+
+  it("renders lane headers with titles and counts, and left/right handles for RIGHT lanes", async () => {
+    const model = {
+      version: 1 as const,
+      id: "lanes",
+      lanes: [
+        { id: "build", title: "Build", hint: "Compile things" },
+        { id: "ship", title: "Ship", subtitle: "Release" },
+      ],
+      nodes: [
+        { id: "a", kind: "step", title: "Compile", lane: "build" },
+        { id: "b", kind: "step", title: "Package", lane: "build" },
+        { id: "c", kind: "step", title: "Publish", lane: "ship" },
+      ],
+      edges: [{ id: "e", source: "b", target: "c" }],
+    };
+    const { container } = render(
+      <div style={{ width: 800, height: 600 }}>
+        <GraphCanvas model={model} layout="lane" minimap={false} />
+      </div>,
+    );
+    await waitFor(() => expect(container.querySelectorAll(".vw-lane").length).toBe(2));
+    const titles = [...container.querySelectorAll(".vw-lane-title")].map((e) => e.textContent);
+    expect(titles).toEqual(["Build2", "Ship1"]);
+    expect(container.querySelector(".vw-lane-head")?.getAttribute("title")).toBe("Compile things");
+    expect(container.querySelector(".vw-lane-subtitle")?.textContent).toBe("Release");
+    expect(container.querySelectorAll(".vw-card").length).toBe(3);
+    expect(container.querySelector(".react-flow__handle-left")).not.toBeNull();
+    expect(container.querySelector(".react-flow__handle-top")).toBeNull();
+  });
 });

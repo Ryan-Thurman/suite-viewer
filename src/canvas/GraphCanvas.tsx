@@ -10,18 +10,23 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
+import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
 import type { Rect, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { FrameNode } from "./FrameNode";
+import { LaneNode } from "./LaneNode";
 import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
 
-const nodeTypes = { card: CardNode, frame: FrameNode };
+const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode };
 
 export interface GraphCanvasProps {
   model: ViewModel;
-  /** "elk": layered ELK; "band": banded DAG grid; "preset": use node.position and node.size. */
-  layout?: "elk" | "band" | "preset";
+  /**
+   * "elk": layered ELK; "band": banded DAG grid; "lane": labeled lanes (`model.lanes`, `node.lane`);
+   * "preset": use node.position and node.size.
+   */
+  layout?: "elk" | "band" | "lane" | "preset";
   /** Runs ELK in a Web Worker. Without it ELK runs on the main thread. */
   workerFactory?: ElkWorkerFactory;
   onSelect?: (node: VNode | null) => void;
@@ -105,7 +110,9 @@ function Inner({
           ? await adapter.layoutModel(effective)
           : layout === "band"
             ? bandLayout(effective)
-            : presetLayout(effective);
+            : layout === "lane"
+              ? laneLayout(effective)
+              : presetLayout(effective);
       if (live) setFlow(modelToFlow(effective, result, opts));
     })().catch((err) => console.error("suite-viewer: layout failed", err));
     return () => {

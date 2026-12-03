@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `laneLayout` and `GraphCanvas layout="lane"`: nodes in labeled lanes (columns or rows), with optional
+  `ViewModel.lanes` and `VNode.lane`, lane rectangles on `LayoutResult.lanes`, and `--vw-lane-bg*` tokens.
+
 ## 0.1.0
 
 First version.

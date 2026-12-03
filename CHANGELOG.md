@@ -5,6 +5,12 @@
 - `GraphCanvas` `highlightIds` dims everything else with the class `vw-dim` (`--vw-dim-opacity`), plus a
   `nodeClassName` hook; both are a mapping step with no relayout. New "+N more" pseudo-node (`kind: "more"`,
   `VNode.moreOf`, `MoreNode`, `applyMoreNodes`) that expands on click, with an `onExpandMore` callback.
+- `laneLayout` and `GraphCanvas layout="lane"`: nodes in labeled lanes (columns or rows), with optional
+  `ViewModel.lanes` and `VNode.lane`, lane rectangles on `LayoutResult.lanes`, and `--vw-lane-bg*` tokens.
+- Keyboard: nodes are Tab stops in reading order (`tabOrder` prop, `sortForTabOrder`), off-screen nodes are panned to and focused, Enter or Space opens, cards expose `role="button"`, a name and `aria-pressed`, and focus shows a `--vw-focus-ring` ring. Frame bodies are not focusable; their collapse toggles remain Tab stops.
+- Edge styles and labels: theme-driven dash patterns (`--vw-edge-dash`, `--vw-edge-dot`), `VEdge.arrow`,
+  `VEdge.labelVisibility`, `VEdge.dimmed` (`vw-dim`, `--vw-dim-opacity`), label variables
+  (`--vw-edge-label-*`), and `resolveEdgeLabel`.
 
 ## 0.1.0
 

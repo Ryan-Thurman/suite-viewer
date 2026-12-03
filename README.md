@@ -39,7 +39,7 @@ const model: ViewModel = {
 
 <GraphCanvas
   model={model}
-  layout="elk" // "elk" | "band" | "preset"
+  layout="elk" // "elk" | "band" | "lane" | "preset"
   workerFactory={() => new ElkWorker()} // optional; without it ELK runs on the main thread
   colorOf={(tag) => (tag === "frontend" ? "var(--my-blue)" : undefined)}
   onSelect={(node) => console.log(node?.data)}
@@ -47,6 +47,12 @@ const model: ViewModel = {
 ```
 
 Give the canvas a parent with a height. Run `pnpm dev` for a demo page with a synthetic model.
+
+Keyboard: Tab moves between cards in reading order (row by row for `DOWN`, column by column for `RIGHT`;
+override with `tabOrder={(a, b) => number}`), Enter or Space calls `onOpen`, and the focus ring color is
+`--vw-focus-ring`. Off-screen cards are panned into view as you Tab. Frame bodies are not Tab stops, but
+their collapse toggles are (they come before the cards in DOM order). Pass a stable `tabOrder` (module-level
+or `useCallback`): a new function each render re-sorts and re-creates the nodes.
 
 ### View model
 
@@ -85,6 +91,11 @@ const bands = bandLayout(model, { compare: byMetricDesc("files") }); // synchron
   compound mode throws when a group is also an edge endpoint. Edges between nodes in different groups are
   rolled up to the groups. Children of collapsed groups are returned in `hidden`.
 - `bandLayout` lays out top-level nodes in longest-path bands and wraps wide bands into balanced rows.
+- `laneLayout(model, { direction })` places nodes in labeled lanes: declare `model.lanes` (`{ id, title, subtitle?, hint? }`)
+  and set `node.lane`. RIGHT (default) makes lanes columns with steps stacked top to bottom; DOWN makes lanes rows.
+  Empty declared lanes stay, undeclared lane ids are appended, and nodes without a lane go in a final
+  "Unassigned" lane. Groups (`kind: "group"`) are ignored, and handles follow the lane direction, so an edge
+  between two steps of the same lane loops sideways (a known limit). `GraphCanvas layout="lane"` draws the lane backgrounds and headers.
 - React Flow note: controlled nodes never get measured sizes, so the canvas sets `initialWidth` and
   `initialHeight` on every node; without them the MiniMap renders blank.
 
@@ -94,6 +105,11 @@ Pure functions over React Flow nodes and edges, exported from the root entry: `a
 `resolveVisibleDepth`, `applyCollapsedFrames`, `applyLabelCollisionOffsets`, `applyParallelEdgeOffsets`,
 `applyHubEdgeOffsets`, `fixEdgeHandles`, `computeFrameAutoLayout`. `applyAutoLayout` (dagre) is in
 `suite-viewer/dagre`. Frames are React Flow nodes of type `group`. See `NOTICE` for attribution.
+
+Edge visuals: `style` (`solid|dashed|dotted`), `tone`, `weight`, `direction`, `arrow` (`closed|open`),
+`label`, `labelVisibility` (`always` shows it even when the canvas `edgeLabels` is `hover`) and `dimmed`
+(class `vw-dim`, opacity `--vw-dim-opacity`). Dash patterns and label colors are theme variables
+(`--vw-edge-dash`, `--vw-edge-dot`, `--vw-edge-label-*`).
 
 ### Theming
 

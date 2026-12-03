@@ -6,20 +6,27 @@ import {
   type Node,
   ReactFlow,
   ReactFlowProvider,
+  useReactFlow,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
+import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
 import { applyMoreNodes } from "../model/more";
-import type { Rect, ViewModel, VNode } from "../model/types";
+import type { Rect, VEdge, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { FrameNode } from "./FrameNode";
+import { LaneNode } from "./LaneNode";
 import { MoreNode } from "./MoreNode";
 import { applyOverlay, type OverlayOptions } from "./overlay";
-import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
+import { isFocusableNode, sortForTabOrder } from "./tabOrder";
+import { type CardData, modelToFlow, resolveEdgeLabel, type ToFlowOptions } from "./toFlow";
 
-const nodeTypes = { card: CardNode, frame: FrameNode, more: MoreNode };
+const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode, more: MoreNode };
+
+/** Key events from these elements belong to the element, not to the surrounding node. */
+const INTERACTIVE = "button, a[href], input, select, textarea, [contenteditable]";
 
 export interface GraphCanvasProps {
   /**
@@ -27,13 +34,23 @@ export interface GraphCanvasProps {
    * the expanded "+N more" nodes reset to the model's defaults.
    */
   model: ViewModel;
-  /** "elk": layered ELK; "band": banded DAG grid; "preset": use node.position and node.size. */
-  layout?: "elk" | "band" | "preset";
+  /**
+   * "elk": layered ELK; "band": banded DAG grid; "lane": labeled lanes (`model.lanes`, `node.lane`);
+   * "preset": use node.position and node.size.
+   */
+  layout?: "elk" | "band" | "lane" | "preset";
   /** Runs ELK in a Web Worker. Without it ELK runs on the main thread. */
   workerFactory?: ElkWorkerFactory;
   onSelect?: (node: VNode | null) => void;
   /** Enter or Space on a focused node. */
   onOpen?: (node: VNode) => void;
+  /**
+   * Overrides the keyboard Tab order of nodes. Default: reading order by position (row by row for
+   * direction "DOWN", column by column for "RIGHT"). Frame bodies are never Tab stops (their
+   * collapse toggles still are). Pass a stable function (module-level or `useCallback`): a new
+   * function on every render re-sorts and re-creates the nodes.
+   */
+  tabOrder?: (a: VNode, b: VNode) => number;
   selectedId?: string;
   /**
    * Ids to keep at full strength: every other card and every edge without both endpoints in the
@@ -75,6 +92,7 @@ function Inner({
   workerFactory,
   onSelect,
   onOpen,
+  tabOrder,
   selectedId,
   highlightIds,
   nodeClassName,
@@ -91,6 +109,8 @@ function Inner({
   const [flow, setFlow] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [hover, setHover] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const { setCenter, getZoom } = useReactFlow();
+  const focusRaf = useRef(0);
 
   // Model changes reset the collapsed set to the model's defaults.
   useEffect(() => {
@@ -140,7 +160,9 @@ function Inner({
           ? await adapter.layoutModel(effective)
           : layout === "band"
             ? bandLayout(effective)
-            : presetLayout(effective);
+            : layout === "lane"
+              ? laneLayout(effective)
+              : presetLayout(effective);
       if (live) setFlow(modelToFlow(effective, result, opts));
     })().catch((err) => console.error("suite-viewer: layout failed", err));
     return () => {
@@ -148,21 +170,109 @@ function Inner({
     };
   }, [effective, layout, adapter, colorOf, edgeLabels, toggle, model.layout?.direction]);
 
+  // Highlight and caller classes are a mapping step after layout: changing them never re-lays out.
   const overlaid = useMemo(
     () => applyOverlay(flow, { highlightIds, nodeClassName, modelNodes: effective.nodes }),
     [flow, highlightIds, nodeClassName, effective.nodes],
   );
-  const nodes = useMemo(
-    () => overlaid.nodes.map((n) => ({ ...n, selected: n.id === selectedId })),
-    [overlaid.nodes, selectedId],
+  // Tab order is DOM order, which follows this array order. Lane layouts default to RIGHT
+  // (read lane by lane), matching laneLayout's own default.
+  const readingDirection =
+    model.layout?.direction ?? (layout === "lane" ? ("RIGHT" as const) : undefined);
+  const ordered = useMemo(
+    () => sortForTabOrder(overlaid.nodes, { direction: readingDirection, tabOrder }),
+    [overlaid.nodes, readingDirection, tabOrder],
   );
+  const nodes = useMemo(
+    () =>
+      ordered.map((n) => {
+        const selected = n.id === selectedId;
+        return isFocusableNode(n)
+          ? { ...n, selected, domAttributes: { "aria-pressed": selected } }
+          : { ...n, selected };
+      }),
+    [ordered, selectedId],
+  );
+  // Focusable nodes in Tab order, and their view-model nodes by id.
+  const tabStops = useMemo(() => ordered.filter(isFocusableNode), [ordered]);
+  const vnodeById = useMemo(
+    () =>
+      new Map(
+        tabStops.map(
+          (n) => [n.id, (n.data as Partial<CardData>).node] as [string, VNode | undefined],
+        ),
+      ),
+    [tabStops],
+  );
+
+  useEffect(() => () => cancelAnimationFrame(focusRaf.current), []);
+
+  // onlyRenderVisibleElements keeps off-screen nodes out of the DOM, so the browser cannot Tab to
+  // them. When the next stop is not rendered, pan to it at the current zoom and focus it once it mounts.
+  const focusStop = useCallback(
+    (index: number) => {
+      const target = tabStops[index];
+      const root = rootRef.current;
+      if (!target || !root) return;
+      const find = () =>
+        Array.from(root.querySelectorAll<HTMLElement>(".react-flow__node")).find(
+          (el) => el.dataset.id === target.id,
+        );
+      setCenter(
+        target.position.x + (target.width ?? target.initialWidth ?? 0) / 2,
+        target.position.y + (target.height ?? target.initialHeight ?? 0) / 2,
+        { zoom: getZoom() },
+      );
+      cancelAnimationFrame(focusRaf.current);
+      let tries = 0;
+      const attempt = () => {
+        // Focus left the canvas since the Tab (for example a click elsewhere): do not steal it back.
+        if (!root.contains(document.activeElement)) return;
+        const el = find();
+        if (el) el.focus();
+        else if (++tries < 30) focusRaf.current = requestAnimationFrame(attempt);
+      };
+      attempt();
+    },
+    [tabStops, setCenter, getZoom],
+  );
+
+  const onKeyDown = (ev: React.KeyboardEvent) => {
+    const el = (ev.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
+    const id = el?.dataset.id;
+    // Frames and unknown nodes are not Tab stops and do not open.
+    if (!el || id === undefined || !vnodeById.has(id)) return;
+
+    if (ev.key === "Tab") {
+      if (ev.target !== el || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      const next = tabStops.findIndex((n) => n.id === id) + (ev.shiftKey ? -1 : 1);
+      if (next < 0 || next >= tabStops.length) return; // leave the canvas
+      const present = el.parentElement?.querySelector(
+        `[data-id="${CSS.escape(tabStops[next].id)}"]`,
+      );
+      if (present) return; // the browser's Tab already lands on it
+      ev.preventDefault();
+      focusStop(next);
+      return;
+    }
+
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    // Enter or Space on a button inside a node (the frame toggle) belongs to that button.
+    if (ev.target !== el && (ev.target as HTMLElement).closest(INTERACTIVE)) return;
+    ev.preventDefault(); // Space must not scroll the page
+    const vnode = vnodeById.get(id);
+    if (vnode?.kind === "more") expandMore(vnode);
+    else if (vnode) onOpen?.(vnode);
+  };
+
   const edges = useMemo(
     () =>
-      overlaid.edges.map((e) =>
-        edgeLabels === "hover" && hover && (e.source === hover || e.target === hover)
-          ? { ...e, label: (e.data as { label?: string } | undefined)?.label }
-          : e,
-      ),
+      overlaid.edges.map((e) => {
+        const edge = (e.data as { edge?: VEdge } | undefined)?.edge;
+        return edge && hover && (e.source === hover || e.target === hover)
+          ? { ...e, label: resolveEdgeLabel(edge, edgeLabels, true) }
+          : e;
+      }),
     [overlaid.edges, edgeLabels, hover],
   );
 
@@ -199,16 +309,7 @@ function Inner({
           const node = (n.data as Partial<CardData>).node;
           if (node && node.kind !== "more") onOpen?.(node);
         }}
-        onKeyDown={(ev) => {
-          if (ev.key !== "Enter" && ev.key !== " ") return;
-          const el = (ev.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
-          const node = nodes.find((n) => n.id === el?.dataset.id);
-          const vnode = (node?.data as Partial<CardData> | undefined)?.node;
-          if (vnode?.kind === "more") {
-            ev.preventDefault();
-            expandMore(vnode);
-          } else if (vnode) onOpen?.(vnode);
-        }}
+        onKeyDown={onKeyDown}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={24} color="var(--vw-dot)" />

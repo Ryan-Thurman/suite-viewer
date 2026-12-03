@@ -8,4 +8,5 @@ export {
   type FlatLayout,
   type FlatNode,
 } from "./elk";
-export type { LayoutResult } from "./types";
+export { type LaneLayoutOptions, laneLayout, NO_LANE_ID } from "./lane";
+export type { LaneBox, LayoutResult } from "./types";

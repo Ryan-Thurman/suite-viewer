@@ -58,6 +58,8 @@ export interface VNode {
   summary?: string;
   /** Id of the enclosing group node (nesting). */
   parent?: string;
+  /** Id of the lane this node sits in; read by `laneLayout` (see `ViewModel.lanes`). */
+  lane?: string;
   /** Groups only: whether the group starts collapsed. */
   collapsed?: boolean;
   /** Legend and filter keys: layer, role, community, "test", ... */
@@ -94,6 +96,16 @@ export interface VEdge {
   tone?: Tone;
   style?: "solid" | "dashed" | "dotted";
   direction?: "forward" | "both" | "none";
+  /** Arrowhead shape for the ends `direction` marks: filled (default) or open chevron. */
+  arrow?: "closed" | "open";
+  /**
+   * Per-edge label override. "always" shows the label even when the canvas
+   * `edgeLabels` is "hover"; "hover" (default) follows the canvas mode. The
+   * canvas mode "none" hides every label regardless.
+   */
+  labelVisibility?: "always" | "hover";
+  /** Renders the edge faded (class `vw-dim`, opacity `--vw-dim-opacity`), label included. */
+  dimmed?: boolean;
   /** Pre-routed polyline. */
   points?: { x: number; y: number }[];
   status?: VStatus;
@@ -105,6 +117,15 @@ export interface VGroup {
   title: string;
   tags?: string[];
   childCount?: number;
+}
+
+/** A labeled lane (pipeline stage) for `laneLayout`. Nodes join a lane with `VNode.lane`. */
+export interface VLane {
+  id: string;
+  title: string;
+  subtitle?: string;
+  /** Longer description, shown as a tooltip on the lane header. */
+  hint?: string;
 }
 
 export interface VLegendItem {
@@ -123,6 +144,8 @@ export interface ViewModel {
   /** Optional metadata for frames; the frame itself is a VNode with kind "group". */
   groups?: VGroup[];
   legend?: VLegendItem[];
+  /** Lanes in display order, for `laneLayout`. Declared lanes stay visible when empty. */
+  lanes?: VLane[];
   /** Layout hints; positions live on nodes. */
   layout?: { direction?: "DOWN" | "RIGHT"; bounds?: Rect };
   meta?: Record<string, unknown>;

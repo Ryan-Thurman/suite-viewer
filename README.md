@@ -218,8 +218,8 @@ defaults to the resolved `--vw-canvas`, so light and dark themes export correctl
 "transparent"` is allowed). The pure `toSvg(root, options)` and `toPng(root, options)` are exported too
 (diagram scope then needs `options.bounds`). The current selection and hover state are captured as shown, and diagram scope throws on an empty diagram. Limits: web fonts are fetched and embedded by
 `html-to-image` and may fail on cross-origin CSS; cross-origin images without CORS headers are not
-captured; very large diagrams are capped by browser canvas limits. Not verified in a real browser here
-(jsdom tests mock `html-to-image`).
+captured; very large diagrams are capped by browser canvas limits. The jsdom tests mock `html-to-image`;
+`pnpm test:browser` exports in real Chromium (see CONTRIBUTING.md).
 
 ### Theming
 
@@ -258,7 +258,7 @@ so a missing secret fails the run. Pull requests from forks have no secrets and 
 
 ## Development
 
-`pnpm check` runs everything. Scripts: `build`, `test`, `lint`, `typecheck`, `guard`, `dev`.
+`pnpm check` runs everything. Scripts: `build`, `test`, `test:browser`, `lint`, `typecheck`, `guard`, `dev`.
 
 ## License
 

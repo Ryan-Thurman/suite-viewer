@@ -124,6 +124,55 @@ describe("toSvg / toPng", () => {
     expect(opts?.backgroundColor).toBe("#fff");
   });
 
+  describe("pinned theme variables", () => {
+    const diagram = { scope: "diagram", bounds: { x: 0, y: 0, width: 100, height: 50 } } as const;
+    afterEach(() => document.body.replaceChildren());
+
+    it("pins them on the captured element only while capturing", async () => {
+      const { root, vp } = fakeRoot();
+      root.style.setProperty("--vw-edge", "#123456");
+      let during = "";
+      vi.mocked(h2i.toSvg).mockImplementationOnce(async () => {
+        during = vp.style.getPropertyValue("--vw-edge");
+        return "data:image/svg+xml;mock";
+      });
+      await toSvg(root, diagram);
+      expect(during).toBe("#123456");
+      expect(vp.style.getPropertyValue("--vw-edge")).toBe("");
+    });
+
+    it("unpins when the capture throws", async () => {
+      const { root, vp } = fakeRoot();
+      root.style.setProperty("--vw-edge", "#123456");
+      vi.mocked(h2i.toSvg).mockRejectedValueOnce(new Error("boom"));
+      await expect(toSvg(root, diagram)).rejects.toThrow("boom");
+      expect(vp.style.getPropertyValue("--vw-edge")).toBe("");
+    });
+
+    it("leaves a value the element already sets inline alone", async () => {
+      const { root, vp } = fakeRoot();
+      root.style.setProperty("--vw-edge", "#123456");
+      vp.style.setProperty("--vw-edge", "#abcdef");
+      await toSvg(root, diagram);
+      expect(vp.style.getPropertyValue("--vw-edge")).toBe("#abcdef");
+    });
+
+    it("keeps the pin until the last overlapping export finishes", async () => {
+      const { root, vp } = fakeRoot();
+      root.style.setProperty("--vw-edge", "#123456");
+      let release = () => {};
+      vi.mocked(h2i.toSvg).mockImplementationOnce(
+        () => new Promise((r) => (release = () => r("slow"))),
+      );
+      const slow = toSvg(root, diagram);
+      await toPng(root, diagram); // starts and finishes while the first is still running
+      expect(vp.style.getPropertyValue("--vw-edge")).toBe("#123456");
+      release();
+      await slow;
+      expect(vp.style.getPropertyValue("--vw-edge")).toBe("");
+    });
+  });
+
   it("diagram scope needs bounds", () => {
     const { root } = fakeRoot();
     expect(() => buildCaptureOptions(root, { scope: "diagram" })).toThrow(/bounds/);

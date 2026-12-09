@@ -11,3 +11,11 @@
 - Files ported from uigraph keep their header comment and are listed in `NOTICE`. Update both if you port
   or change one.
 - Colors go through tones, tags and `--vw-*` CSS variables, never literals in components.
+- `pnpm test:browser` runs real-browser checks (Playwright, headless Chromium) that jsdom cannot cover: SVG and
+  PNG export (viewport and whole-diagram scope, light and dark) and Tab panning to an off-screen node. Run
+  `pnpm exec playwright install chromium` once. Exports are compared to the pixel snapshots in
+  `test/browser/__snapshots__/<platform>/` (`maxDiffPixelRatio` 0.0005); after an intended visual change,
+  refresh them with `pnpm test:browser --update-snapshots` and review the images. Fonts and antialiasing
+  differ per OS, so only the platform you generated them on has baselines (currently macOS). CI runs the
+  suite on Linux with `--ignore-snapshots`: every check except the pixel comparison, including the
+  edge-presence check on each export. Linux pixel baselines, when wanted, come from a CI job.

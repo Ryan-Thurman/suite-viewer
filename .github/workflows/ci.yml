@@ -42,3 +42,19 @@ jobs:
           # A missing secret fails pushes; PRs from forks cannot read it and only get the built-in checks.
           PUBLIC_CONTENT_REQUIRE_DENYLIST: ${{ github.event_name == 'push' && '1' || '' }}
         run: pnpm guard
+
+  browser:
+    name: browser (Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # Pixel baselines exist for macOS only, so Linux skips the screenshot comparison. The export
+      # sanity and edge-presence checks and the keyboard test still run.
+      - run: pnpm test:browser --ignore-snapshots

@@ -107,7 +107,9 @@ for (const format of ["svg", "png"] as const) {
         else expect(luminance).toBeGreaterThan(175);
 
         const edges = await countPixels(page, color);
-        expect(edges).toBeGreaterThan(scope === "viewport" ? 150 : 1000);
+        // The zoomed viewport shows few edge pixels, and how many varies with the platform (about 10 on
+        // Linux CI, hundreds on macOS), so it only asserts presence; the diagram scope asserts volume.
+        expect(edges).toBeGreaterThan(scope === "viewport" ? 0 : 1000);
 
         await expect(page.locator("#export")).toHaveScreenshot(`${format}-${scope}-${theme}.png`);
       });

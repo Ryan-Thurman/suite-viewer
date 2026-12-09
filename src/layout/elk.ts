@@ -342,11 +342,8 @@ export function createElkAdapter(opts: { workerFactory?: ElkWorkerFactory } = {}
     layoutModel,
     layoutLanes,
     terminate() {
-      void engine?.then((e) => {
-        // The bundled single-thread engine wraps a stub worker without `terminate`; skip only that case.
-        const promised = (e as unknown as { worker?: { worker?: { terminate?: unknown } } }).worker;
-        if (typeof promised?.worker?.terminate === "function") e.terminateWorker();
-      });
+      // Only a worker from `workerFactory` can be terminated; the bundled engine has none and throws.
+      if (opts.workerFactory) void engine?.then((e) => e.terminateWorker());
       engine = undefined;
     },
   };

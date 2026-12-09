@@ -124,6 +124,23 @@ describe("toSvg / toPng", () => {
     expect(opts?.backgroundColor).toBe("#fff");
   });
 
+  it("pins --vw-* custom properties on the captured element only while capturing", async () => {
+    const style = document.createElement("style");
+    style.textContent = ".vw-root { --vw-edge: #123456; --vw-unused-in-test: 1px; }";
+    document.head.append(style);
+    const { root, vp } = fakeRoot();
+    root.classList.add("vw-root");
+    let during = "";
+    vi.mocked(h2i.toSvg).mockImplementationOnce(async () => {
+      during = vp.style.getPropertyValue("--vw-edge");
+      return "data:image/svg+xml;mock";
+    });
+    await toSvg(root, { scope: "diagram", bounds: { x: 0, y: 0, width: 100, height: 50 } });
+    expect(during.trim()).toBe("#123456");
+    expect(vp.style.getPropertyValue("--vw-edge")).toBe("");
+    style.remove();
+  });
+
   it("diagram scope needs bounds", () => {
     const { root } = fakeRoot();
     expect(() => buildCaptureOptions(root, { scope: "diagram" })).toThrow(/bounds/);

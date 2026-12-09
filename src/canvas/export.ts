@@ -121,6 +121,52 @@ export function buildCaptureOptions(
   };
 }
 
+/** Names of the `--vw-*` custom properties declared by the document's style sheets. */
+function themeVariableNames(): Set<string> {
+  const names = new Set<string>();
+  const visit = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule) {
+        for (const name of Array.from(rule.style)) if (name.startsWith("--vw-")) names.add(name);
+      } else if ("cssRules" in rule) visit((rule as CSSGroupingRule).cssRules);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      visit(sheet.cssRules);
+    } catch {
+      // cross-origin style sheet: its rules are unreadable
+    }
+  }
+  return names;
+}
+
+/**
+ * Inline styles such as an edge's `stroke: var(--vw-edge)` survive html-to-image unresolved, and the
+ * exported image has no `.vw-root` rule to define the variable, so the edges would vanish. Pins the
+ * resolved `--vw-*` values as inline custom properties on the captured element (which html-to-image
+ * copies into the image) while `run` captures, then restores.
+ */
+async function withThemeVariables<T>(
+  root: HTMLElement,
+  element: HTMLElement,
+  run: () => Promise<T>,
+): Promise<T> {
+  const computed = getComputedStyle(root);
+  const pinned: string[] = [];
+  for (const name of themeVariableNames()) {
+    const value = computed.getPropertyValue(name);
+    if (!value || element.style.getPropertyValue(name)) continue;
+    pinned.push(name);
+    element.style.setProperty(name, value);
+  }
+  try {
+    return await run();
+  } finally {
+    for (const name of pinned) element.style.removeProperty(name);
+  }
+}
+
 /**
  * Renders the canvas under `root` (the `.vw-root` element) to an SVG data URL
  * (`data:image/svg+xml;...`). Computed styles are inlined, so `--vw-*` colors are exported resolved.
@@ -128,11 +174,11 @@ export function buildCaptureOptions(
  */
 export function toSvg(root: HTMLElement, options?: ExportOptions): Promise<string> {
   const { element, options: opts } = buildCaptureOptions(root, options);
-  return h2iSvg(element, opts);
+  return withThemeVariables(root, element, () => h2iSvg(element, opts));
 }
 
 /** Renders the canvas under `root` to a PNG data URL. Same options as `toSvg`; `pixelRatio` defaults to 2. */
 export function toPng(root: HTMLElement, options?: ExportOptions): Promise<string> {
   const { element, options: opts } = buildCaptureOptions(root, options, 2);
-  return h2iPng(element, opts);
+  return withThemeVariables(root, element, () => h2iPng(element, opts));
 }

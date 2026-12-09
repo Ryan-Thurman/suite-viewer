@@ -95,14 +95,13 @@ function laneHandles(
   lanes: LaneBox[],
   direction: "DOWN" | "RIGHT",
 ) {
-  const laneOf = (r: Rect) =>
-    lanes.findIndex(
-      ({ rect: l }) =>
-        r.x + r.width / 2 >= l.x &&
-        r.x + r.width / 2 <= l.x + l.width &&
-        r.y + r.height / 2 >= l.y &&
-        r.y + r.height / 2 <= l.y + l.height,
+  const laneOf = (r: Rect) => {
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    return lanes.findIndex(
+      ({ rect: l }) => cx >= l.x && cx <= l.x + l.width && cy >= l.y && cy <= l.y + l.height,
     );
+  };
   const [out, into] =
     direction === "RIGHT" ? [Position.Right, Position.Left] : [Position.Bottom, Position.Top];
   const needed = new Map<string, Map<string, CardHandle>>();

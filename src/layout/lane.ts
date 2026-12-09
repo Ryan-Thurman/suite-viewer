@@ -126,15 +126,21 @@ export function laneLayout(model: ViewModel, options: LaneLayoutOptions = {}): L
   const stepSize = right ? o.nodeHeight : o.nodeWidth;
   const run = (k: number) => k * stepSize + Math.max(0, k - 1) * o.stepGap;
   // Length of a step or sub-group along the lane.
-  const sizeOf = (n: VNode, k: number) => {
+  const visible = new Map<string, VNode[]>();
+  const shown = (n: VNode) => {
+    if (!isSub(n) || n.collapsed) return [];
+    if (!visible.has(n.id)) visible.set(n.id, sort(kids.get(n.id) ?? []));
+    return visible.get(n.id)!;
+  };
+  const sizeOf = (n: VNode) => {
     if (!isSub(n)) return stepSize;
+    const k = shown(n).length;
     if (n.collapsed || k === 0) return right ? sh : o.nodeWidth;
     return right ? sh + gp + run(k) + gp : gp + run(k) + gp;
   };
-  const shown = (n: VNode) => (isSub(n) && !n.collapsed ? sort(kids.get(n.id) ?? []) : []);
 
   const lengthOf = (items: VNode[]) =>
-    items.reduce((sum, n, i) => sum + sizeOf(n, shown(n).length) + (i ? o.stepGap : 0), 0);
+    items.reduce((sum, n, i) => sum + sizeOf(n) + (i ? o.stepGap : 0), 0);
   const body = Math.max(0, ...[...members.values()].map((m) => lengthOf(m)));
   const length = header + 2 * o.padding + body;
 
@@ -159,7 +165,7 @@ export function laneLayout(model: ViewModel, options: LaneLayoutOptions = {}): L
         positions.set(n.id, cardAt(along, cross + lead));
         count++;
       } else {
-        const len = sizeOf(n, list.length);
+        const len = sizeOf(n);
         const open = list.length > 0;
         // Frame cross extent: the whole content band, or just the title strip when collapsed (DOWN).
         const crossLen = right ? thickness - 2 * o.padding : open ? lead + cardCross + tail : sh;
@@ -176,7 +182,7 @@ export function laneLayout(model: ViewModel, options: LaneLayoutOptions = {}): L
         });
         if (!open) for (const c of kids.get(n.id) ?? []) hidden.add(c.id);
       }
-      along += sizeOf(n, list.length) + o.stepGap;
+      along += sizeOf(n) + o.stepGap;
     }
     return { lane, rect, count, headerSize: header };
   });

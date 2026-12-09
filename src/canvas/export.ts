@@ -121,49 +121,36 @@ export function buildCaptureOptions(
   };
 }
 
-/** Names of the `--vw-*` custom properties declared by the document's style sheets. */
-function themeVariableNames(): Set<string> {
-  const names = new Set<string>();
-  const visit = (rules: CSSRuleList) => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSStyleRule) {
-        for (const name of Array.from(rule.style)) if (name.startsWith("--vw-")) names.add(name);
-      } else if ("cssRules" in rule) visit((rule as CSSGroupingRule).cssRules);
-    }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    try {
-      visit(sheet.cssRules);
-    } catch {
-      // cross-origin style sheet: its rules are unreadable
-    }
-  }
-  return names;
-}
+/** Elements with pinned variables: overlapping exports share one pin, the last one out unpins. */
+const pins = new Map<HTMLElement, { count: number; names: string[] }>();
 
 /**
  * Inline styles such as an edge's `stroke: var(--vw-edge)` survive html-to-image unresolved, and the
  * exported image has no `.vw-root` rule to define the variable, so the edges would vanish. Pins the
  * resolved `--vw-*` values as inline custom properties on the captured element (which html-to-image
- * copies into the image) while `run` captures, then restores.
+ * copies into the image) while `run` captures, then restores. Names come from iterating the computed
+ * style, which lists inherited custom properties in Chromium and Firefox; a browser that does not
+ * would export without the pin. Values an app already set inline on the element are left alone.
  */
-async function withThemeVariables<T>(
-  root: HTMLElement,
-  element: HTMLElement,
-  run: () => Promise<T>,
-): Promise<T> {
-  const computed = getComputedStyle(root);
-  const pinned: string[] = [];
-  for (const name of themeVariableNames()) {
-    const value = computed.getPropertyValue(name);
-    if (!value || element.style.getPropertyValue(name)) continue;
-    pinned.push(name);
-    element.style.setProperty(name, value);
+async function withThemeVariables<T>(element: HTMLElement, run: () => Promise<T>): Promise<T> {
+  let pin = pins.get(element);
+  if (pin) pin.count++;
+  else {
+    const computed = getComputedStyle(element);
+    const names = Array.from(computed).filter(
+      (name) => name.startsWith("--vw-") && !element.style.getPropertyValue(name),
+    );
+    for (const name of names) element.style.setProperty(name, computed.getPropertyValue(name));
+    pin = { count: 1, names };
+    pins.set(element, pin);
   }
   try {
     return await run();
   } finally {
-    for (const name of pinned) element.style.removeProperty(name);
+    if (--pin.count === 0) {
+      for (const name of pin.names) element.style.removeProperty(name);
+      pins.delete(element);
+    }
   }
 }
 
@@ -174,11 +161,11 @@ async function withThemeVariables<T>(
  */
 export function toSvg(root: HTMLElement, options?: ExportOptions): Promise<string> {
   const { element, options: opts } = buildCaptureOptions(root, options);
-  return withThemeVariables(root, element, () => h2iSvg(element, opts));
+  return withThemeVariables(element, () => h2iSvg(element, opts));
 }
 
 /** Renders the canvas under `root` to a PNG data URL. Same options as `toSvg`; `pixelRatio` defaults to 2. */
 export function toPng(root: HTMLElement, options?: ExportOptions): Promise<string> {
   const { element, options: opts } = buildCaptureOptions(root, options, 2);
-  return withThemeVariables(root, element, () => h2iPng(element, opts));
+  return withThemeVariables(element, () => h2iPng(element, opts));
 }

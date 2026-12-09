@@ -15,5 +15,6 @@
   `pnpm exec playwright install chromium` once. Exports are compared to the pixel snapshots in
   `test/browser/__snapshots__/<platform>/` (`maxDiffPixelRatio` 0.0005); after an intended visual change,
   refresh them with `pnpm test:browser --update-snapshots` and review the images. Fonts and antialiasing
-  differ per OS, so only the platform you generated them on has baselines (currently macOS). It is not in
-  CI until Linux baselines exist: generate them with the official Playwright Docker image, then add a job.
+  differ per OS, so only the platform you generated them on has baselines (currently macOS). CI runs the
+  suite on Linux with `--ignore-snapshots`: every check except the pixel comparison, including the
+  edge-presence check on each export. Linux pixel baselines, when wanted, come from a CI job.

@@ -1,19 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { settle, zoom } from "./helpers";
 
 test("Tab to an off-screen node pans the canvas to it and focuses it", async ({ page }) => {
   await page.goto("/");
   const nodes = page.locator(".react-flow__node");
-  await expect(nodes.first()).toBeVisible();
-  await page.waitForTimeout(500); // let fitView settle
+  await settle(page);
 
   // Zoom in so most of the diagram is outside the viewport (and so outside the DOM).
   const canvas = page.locator(".react-flow");
-  const box = (await canvas.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.keyboard.down("Control");
-  await page.mouse.wheel(0, -600);
-  await page.keyboard.up("Control");
-  await page.waitForTimeout(300);
+  await zoom(page, -600);
 
   const rendered = await nodes.count();
   expect(rendered).toBeGreaterThan(0);
@@ -27,7 +22,7 @@ test("Tab to an off-screen node pans the canvas to it and focuses it", async ({ 
   let target = "";
   for (let i = 0; i < 40 && !target; i++) {
     await page.keyboard.press("Tab");
-    await page.waitForTimeout(150);
+    await settle(page);
     const id = await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.id ?? "");
     if (id && !seen.has(id)) target = id;
   }

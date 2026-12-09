@@ -1,40 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
+import { settle, zoom } from "./helpers";
 
 type Scope = "viewport" | "diagram";
 type Theme = "light" | "dark";
 
-/** Opens the fixture and waits until ELK has laid out and the canvas has stopped moving. */
+/** Opens the fixture and waits until it has laid out and stopped moving. */
 async function open(page: Page, theme: Theme) {
   await page.goto(`/?theme=${theme}`);
-  await expect(page.locator(".react-flow__node").first()).toBeVisible();
-  await page.waitForFunction(() => window.canvas !== null);
-  // fitView runs after layout: wait until the viewport transform is unchanged for a few frames.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const vp = document.querySelector<HTMLElement>(".react-flow__viewport")!;
-        let last = "";
-        let same = 0;
-        const tick = () => {
-          const now = vp.style.transform;
-          same = now === last ? same + 1 : 0;
-          last = now;
-          if (same >= 10) resolve();
-          else requestAnimationFrame(tick);
-        };
-        tick();
-      }),
-  );
-}
-
-/** Zooms in so the viewport shows only part of the diagram, making the two scopes differ. */
-async function zoomIn(page: Page) {
-  const box = (await page.locator(".react-flow").boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.keyboard.down("Control");
-  await page.mouse.wheel(0, -400);
-  await page.keyboard.up("Control");
-  await page.waitForTimeout(300);
+  await settle(page);
 }
 
 /** Loads the export into an <img> so SVG and PNG are both compared as pixels; returns its natural size. */
@@ -68,13 +41,47 @@ async function cornerLuminance(page: Page) {
   });
 }
 
+/** The fixture's edge color: `--vw-tone-bad`, which nothing else in the fixture uses, as [r, g, b]. */
+async function edgeColor(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--vw-tone-bad)";
+    document.querySelector(".vw-root")!.append(probe);
+    const rgb = getComputedStyle(probe).color.match(/\d+/g)!.map(Number);
+    probe.remove();
+    return rgb;
+  });
+}
+
+/**
+ * Counts pixels of the export close to `want`. A missing edge fails this on its own, independent of
+ * the platform-specific snapshot.
+ */
+async function countPixels(page: Page, want: number[]) {
+  return page.evaluate((want) => {
+    const img = document.getElementById("export") as HTMLImageElement;
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if ([0, 1, 2].every((k) => Math.abs(d[i + k] - want[k]) <= 24)) n++;
+    }
+    return n;
+  }, want);
+}
+
 for (const format of ["svg", "png"] as const) {
   for (const scope of ["viewport", "diagram"] as const satisfies Scope[]) {
     for (const theme of ["light", "dark"] as const satisfies Theme[]) {
       test(`${format} ${scope} export, ${theme} theme`, async ({ page }) => {
         await open(page, theme);
-        if (scope === "viewport") await zoomIn(page);
+        if (scope === "viewport") await zoom(page, -400);
 
+        const color = await edgeColor(page);
         const href = await page.evaluate(
           ([f, s]) =>
             f === "svg"
@@ -98,6 +105,9 @@ for (const format of ["svg", "png"] as const) {
         const luminance = await cornerLuminance(page);
         if (theme === "dark") expect(luminance).toBeLessThan(80);
         else expect(luminance).toBeGreaterThan(175);
+
+        const edges = await countPixels(page, color);
+        expect(edges).toBeGreaterThan(scope === "viewport" ? 150 : 1000);
 
         await expect(page.locator("#export")).toHaveScreenshot(`${format}-${scope}-${theme}.png`);
       });

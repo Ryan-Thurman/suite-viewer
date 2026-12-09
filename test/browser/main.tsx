@@ -24,7 +24,12 @@ for (let i = 0; i < 24; i++) {
     tags: i % 2 ? ["even"] : undefined,
   });
   if (i > 0)
-    edges.push({ id: `e${i}`, source: `n${i < 4 ? 0 : Math.floor((i - 1) / 3)}`, target: `n${i}` });
+    edges.push({
+      id: `e${i}`,
+      source: `n${i < 4 ? 0 : Math.floor((i - 1) / 3)}`,
+      target: `n${i}`,
+      tone: "bad",
+    });
 }
 const model: ViewModel = { version: 1, id: "fixture", title: "Fixture", nodes, edges };
 

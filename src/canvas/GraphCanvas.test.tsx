@@ -613,3 +613,24 @@ describe("GraphCanvas lane features", () => {
     expect(container.querySelectorAll(".vw-card").length).toBe(2); // r and p; s1 is folded into the "more" node
   }, 20000);
 });
+
+describe("lane layouts and frame endpoints", () => {
+  it("drops edges that end at a sub-group frame, which has no handles", () => {
+    const m = {
+      version: 1 as const,
+      id: "f",
+      lanes: [{ id: "a", title: "A" }],
+      nodes: [
+        { id: "s", kind: "step", title: "S", lane: "a" },
+        { id: "g", kind: "group", title: "G", lane: "a" },
+        { id: "c", kind: "step", title: "C", parent: "g" },
+      ],
+      edges: [
+        { id: "to-frame", source: "s", target: "g" },
+        { id: "to-child", source: "s", target: "c" },
+      ],
+    };
+    const r = modelToFlow(m, laneLayout(m));
+    expect(r.edges.map((e) => e.id)).toEqual(["to-child"]);
+  });
+});

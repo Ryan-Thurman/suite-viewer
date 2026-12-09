@@ -134,7 +134,7 @@ export const subgroupModel: ViewModel = {
     step("rules", "Apply rules", "intake", { parent: "checks" }),
     step("dedupe", "Drop duplicates", "intake", { parent: "checks" }),
     step("pick", "Pick", "fulfil"),
-    { id: "pack", kind: "group", title: "Pack", lane: "fulfil", collapsed: true },
+    { id: "pack", kind: "group", title: "Pack", lane: "fulfil" },
     step("box", "Choose box", "fulfil", { parent: "pack" }),
     step("seal", "Seal box", "fulfil", { parent: "pack" }),
     step("ship", "Ship", "fulfil"),

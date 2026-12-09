@@ -232,8 +232,10 @@ export function modelToFlow(
     }
   }
 
+  // Frames have no handles, so in lane layouts (explicit handle ids) an edge to one cannot be drawn.
+  const drawable = (id: string) => shown.has(id) && (!lane || cardIds.has(id));
   const edges: Edge[] = model.edges
-    .filter((e) => shown.has(e.source) && shown.has(e.target))
+    .filter((e) => drawable(e.source) && drawable(e.target))
     .map((e) => ({
       id: e.id,
       source: e.source,

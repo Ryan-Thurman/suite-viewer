@@ -80,7 +80,9 @@ export function collectLanes(
  *
  * - Edges play no part in placement (see `ElkAdapter.layoutLanes` for an edge-aware variant).
  *   `GraphCanvas` picks handle sides per edge: cross-lane edges use the flow axis, edges inside
- *   one lane connect along the lane axis, so they do not cross the steps.
+ *   one lane connect along the lane axis, so they
+ *   do not loop sideways. They avoid the nodes between adjacent steps only: an edge that skips a step
+ *   (A to C with B between) still runs behind B. Edges to a sub-group frame are not drawn.
  * - A top-level node is a step. A `kind: "group"` node with a lane is a labeled sub-group: it
  *   takes its place in the lane's step order, and its children (nodes whose `parent` is the group
  *   id; one level, direct children only) are stacked inside it under a title strip, in model order

@@ -160,11 +160,13 @@ const pipeline: ViewModel = {
 - Handle sides: with a lane layout, `GraphCanvas` gives every edge explicit handles (cards render handles with the
   ids `source-bottom`, `target-top`, ...). Edges between lanes follow the flow axis; an edge between two steps of
   the same lane (also across a sub-group) connects along the lane (bottom to top for RIGHT, right to left for DOWN,
-  flipped when the target comes first) instead of looping sideways. Other layouts keep their default handles.
+  flipped when the target comes first) instead of looping sideways. This fixes edges between adjacent steps; an edge that skips a step (A to C with B
+  between) still runs behind B. Edges to a sub-group frame itself are not drawn. Other layouts keep their default handles.
 - ELK partitioning: `layout="lane-elk"` (or `elk.layoutLanes(model, options)`) puts each lane in an ELK partition, so
   the edges order the steps while lanes keep their order (declared, then undeclared in first-seen order, then
-  "Unassigned"). The result has the same `lanes` and `laneDirection` as `laneLayout`, so the backgrounds look alike.
-  Lane thickness follows the content (chained steps in one lane make it thicker) and all lanes share one length.
+  "Unassigned"; `compare` does not apply, edges order the steps). The result has the same `lanes` and `laneDirection` as `laneLayout`, so the backgrounds look alike.
+  Steps in a lane follow ELK layers, so a lane with chained steps grows across the flow axis; all lanes share one length.
+  `LaneBox.count` counts cards, not sub-group frames.
   It lays out top-level nodes only: sub-groups and nested nodes are not supported there (use `layout="lane"`).
 
 ```tsx

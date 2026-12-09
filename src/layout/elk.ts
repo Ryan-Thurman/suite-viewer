@@ -99,10 +99,10 @@ export interface ElkAdapter {
   layoutModel(model: ViewModel, options?: ElkLayoutOptions): Promise<LayoutResult>;
   /**
    * Lane layout driven by ELK partitioning: each lane is a partition, so lanes keep their order
-   * while edges order the steps inside them. Same lanes, result shape and ordering rules as
-   * `laneLayout`, but only top-level nodes are laid out: groups and nested nodes are left out
-   * (use `laneLayout` for sub-groups). Lane thickness follows the content, so lanes with
-   * chained steps are thicker; all lanes share one length.
+   * while edges order the steps inside them. Same lanes, lane order and result shape as
+   * `laneLayout` (`compare` is not supported: edges order the steps), but only top-level nodes are laid out: groups and nested nodes are left out
+   * (use `laneLayout` for sub-groups). Steps in a lane follow ELK layers, so lane thickness
+   * follows the content (chained steps make a lane grow across the flow axis); all lanes share one length.
    */
   layoutLanes(model: ViewModel, options?: ElkLaneOptions): Promise<LayoutResult>;
   terminate(): void;
@@ -342,8 +342,11 @@ export function createElkAdapter(opts: { workerFactory?: ElkWorkerFactory } = {}
     layoutModel,
     layoutLanes,
     terminate() {
-      // The bundled single-thread engine has no worker to terminate and throws.
-      void engine?.then((e) => e.terminateWorker()).catch(() => {});
+      void engine?.then((e) => {
+        // The bundled single-thread engine wraps a stub worker without `terminate`; skip only that case.
+        const promised = (e as unknown as { worker?: { worker?: { terminate?: unknown } } }).worker;
+        if (typeof promised?.worker?.terminate === "function") e.terminateWorker();
+      });
       engine = undefined;
     },
   };

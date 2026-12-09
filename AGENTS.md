@@ -1,4 +1,4 @@
-<!-- rct-agent-pack:codex-instructions -->
-## RCT Agent Pack
+## Code context and verification
 
-Use the RCT MCP tools for code-grounded context and verification when they apply. Follow the installed RCT skills when their descriptions match the task.
+Use available MCP tools for code context and verification. Follow installed
+skills when their descriptions match the task.

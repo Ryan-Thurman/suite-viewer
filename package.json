@@ -1,6 +1,6 @@
 {
   "name": "suite-viewer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Neutral diagram view model, layout adapters and a React Flow canvas. Consumers convert their data to the view model.",
   "license": "Apache-2.0",
   "type": "module",

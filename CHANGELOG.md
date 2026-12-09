@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0
+
+Lane sub-groups, ELK lane partitioning and an export fix. All additions are optional; 0.2.0 models
+render unchanged.
+
+- Fix: SVG and PNG exports had no edges in a real browser. Edges use `stroke: var(--vw-edge)`, which
+  `html-to-image` copied unresolved. Export now pins the resolved `--vw-*` values on each captured element
+  during capture and removes them afterwards.
+- Lane sub-groups: a `kind: "group"` node with `lane` set stacks its direct children inside the lane under a
+  title strip. A collapsed or empty sub-group shrinks to its title. New `LaneLayoutOptions` `groupHeader`
+  and `groupPadding`. `validateViewModel` flags a child whose `lane` differs from its group's lane.
+- Handle sides in lane layouts: edges between steps in the same lane connect along the lane. `CardData.handles`
+  and `NodeHandles` render only the handles that are needed.
+- `ElkAdapter.layoutLanes` and `GraphCanvas layout="lane-elk"`: layered ELK with one `elk.partitioning`
+  partition per lane, for top-level nodes. Sub-groups are not supported there.
+- Fix: `ElkAdapter.terminate()` no longer throws with the bundled single-thread engine.
+- Tests and CI: real-browser checks (`pnpm test:browser`, Playwright and headless Chromium) for export in both
+  scopes and themes and for Tab panning to an off-screen node. CI runs them on Linux without the pixel
+  comparison, and runs `pnpm check` against React 19 as well as 18.
+- Docs: README Lanes section and demo views "pipeline sub-groups" and "pipeline elk".
+
 ## 0.2.0
 
 Lanes, edge styles, highlight and "+N more", keyboard navigation and export. All view-model

@@ -41,3 +41,26 @@ describe("validateViewModel", () => {
     expect(validateViewModel({ ...base, lanes: [{ id: "a", title: "A" }] })).toEqual([]);
   });
 });
+
+describe("validateViewModel sub-group lanes", () => {
+  const base = (childLane?: string) => ({
+    version: 1,
+    id: "m",
+    nodes: [
+      { id: "g", kind: "group", title: "G", lane: "a" },
+      { id: "c", kind: "step", title: "C", parent: "g", lane: childLane },
+    ],
+    edges: [],
+  });
+
+  it("accepts a child with no lane or the group's lane", () => {
+    expect(validateViewModel(base())).toEqual([]);
+    expect(validateViewModel(base("a"))).toEqual([]);
+  });
+
+  it("flags a child in a different lane than its group", () => {
+    expect(validateViewModel(base("b"))).toEqual([
+      { path: "nodes[1].lane", message: expect.stringContaining('"a"') },
+    ]);
+  });
+});

@@ -1,10 +1,11 @@
-import { Handle, type NodeProps, Position } from "@xyflow/react";
+import type { NodeProps } from "@xyflow/react";
 import type { CSSProperties } from "react";
+import { NodeHandles } from "./NodeHandles";
 import type { CardData } from "./toFlow";
 
 /** Default node renderer: color bar, eyebrow, title, summary and a footer of metrics and status. */
 export function CardNode({ data, selected }: NodeProps) {
-  const { node, color, vertical } = data as CardData;
+  const { node, color, vertical, handles } = data as CardData;
   const style = color ? ({ "--vw-node-accent": color } as CSSProperties) : undefined;
   return (
     <div
@@ -14,11 +15,7 @@ export function CardNode({ data, selected }: NodeProps) {
       data-selected={selected}
       style={style}
     >
-      <Handle
-        type="target"
-        position={vertical ? Position.Top : Position.Left}
-        isConnectable={false}
-      />
+      <NodeHandles vertical={vertical} handles={handles} />
       {node.subtitle && <div className="vw-card-eyebrow">{node.subtitle}</div>}
       <div className="vw-card-title">{node.title}</div>
       {node.summary && <div className="vw-card-summary">{node.summary}</div>}
@@ -35,11 +32,6 @@ export function CardNode({ data, selected }: NodeProps) {
           </span>
         ))}
       </div>
-      <Handle
-        type="source"
-        position={vertical ? Position.Bottom : Position.Right}
-        isConnectable={false}
-      />
     </div>
   );
 }

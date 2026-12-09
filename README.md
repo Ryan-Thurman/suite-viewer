@@ -7,7 +7,7 @@ A small TypeScript library for drawing architecture and dependency diagrams:
 - Apache-2.0 **helpers** ported from uigraph (level of detail, collapsed frames, edge offsets, auto layout),
 - a React Flow **`<GraphCanvas>`** with a CSS-variable theme.
 
-Status: 0.2.0, pre-release. The API can still change.
+Status: 0.3.0, pre-release. The API can still change.
 
 ## Install
 

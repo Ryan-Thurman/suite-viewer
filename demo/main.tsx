@@ -3,12 +3,17 @@ import { createRoot } from "react-dom/client";
 import { GraphCanvas, type GraphCanvasHandle, type VNode } from "../src";
 import ElkWorker from "../src/elk-worker?worker";
 import "../src/styles.css";
-import { demoModel, pipelineModel, tagColors } from "./model";
+import { demoModel, partitionModel, pipelineModel, subgroupModel, tagColors } from "./model";
 
 // Module-level so the props stay referentially stable across renders.
 const workerFactory = () => new ElkWorker();
 const colorOf = (tag: string) => tagColors[tag];
-const models = { services: demoModel, pipeline: pipelineModel };
+const models = {
+  services: demoModel,
+  pipeline: pipelineModel,
+  "pipeline sub-groups": subgroupModel,
+  "pipeline elk": partitionModel,
+};
 
 type View = keyof typeof models;
 type Layout = "elk" | "band";
@@ -35,7 +40,8 @@ function App() {
   const canvas = useRef<GraphCanvasHandle>(null);
 
   const model = models[view];
-  const layout = view === "pipeline" ? "lane" : serviceLayout;
+  const layout =
+    view === "services" ? serviceLayout : view === "pipeline elk" ? "lane-elk" : "lane";
 
   // The selected node plus its direct neighbours, for the highlight checkbox.
   const highlightIds = useMemo(() => {
@@ -76,6 +82,8 @@ function App() {
           <select value={view} onChange={(e) => changeView(e.target.value as View)}>
             <option value="services">services</option>
             <option value="pipeline">pipeline</option>
+            <option value="pipeline sub-groups">pipeline sub-groups</option>
+            <option value="pipeline elk">pipeline elk</option>
           </select>
         </label>
         {view === "services" && (

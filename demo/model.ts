@@ -114,3 +114,68 @@ export const pipelineModel: ViewModel = {
     { id: "p13", source: "email", target: "close", arrow: "open" },
   ],
 };
+
+// Sub-groups: a group node with a lane is a labeled block inside that lane. Edges between steps of
+// one lane (even through a group) connect along the lane, not sideways.
+export const subgroupModel: ViewModel = {
+  version: 1,
+  id: "subgroups",
+  title: "Demo sub-groups",
+  layout: { direction: "RIGHT" },
+  lanes: [
+    { id: "intake", title: "Intake" },
+    { id: "fulfil", title: "Fulfil" },
+    { id: "notify", title: "Notify" },
+  ],
+  nodes: [
+    step("receive", "Receive", "intake"),
+    { id: "checks", kind: "group", title: "Checks", lane: "intake" },
+    step("schema", "Check schema", "intake", { parent: "checks" }),
+    step("rules", "Apply rules", "intake", { parent: "checks" }),
+    step("dedupe", "Drop duplicates", "intake", { parent: "checks" }),
+    step("pick", "Pick", "fulfil"),
+    { id: "pack", kind: "group", title: "Pack", lane: "fulfil" },
+    step("box", "Choose box", "fulfil", { parent: "pack" }),
+    step("seal", "Seal box", "fulfil", { parent: "pack" }),
+    step("ship", "Ship", "fulfil"),
+    step("email", "Send email", "notify"),
+  ],
+  edges: [
+    { id: "g1", source: "receive", target: "schema" },
+    { id: "g2", source: "schema", target: "rules" },
+    { id: "g3", source: "rules", target: "dedupe" },
+    { id: "g4", source: "dedupe", target: "pick", label: "accepted" },
+    { id: "g5", source: "pick", target: "box" },
+    { id: "g6", source: "box", target: "seal" },
+    { id: "g7", source: "seal", target: "ship" },
+    { id: "g8", source: "ship", target: "email" },
+  ],
+};
+
+// ELK partitioning: the same lanes, but edges order the steps, so the order in the model does not matter.
+export const partitionModel: ViewModel = {
+  version: 1,
+  id: "partitions",
+  title: "Demo partitioned lanes",
+  layout: { direction: "RIGHT" },
+  lanes: [
+    { id: "intake", title: "Intake" },
+    { id: "fulfil", title: "Fulfil" },
+    { id: "notify", title: "Notify", subtitle: "nothing yet" },
+  ],
+  nodes: [
+    step("ship", "Ship", "fulfil"),
+    step("pack", "Pack", "fulfil"),
+    step("pick", "Pick", "fulfil"),
+    step("log", "Log request", "intake"),
+    step("receive", "Receive", "intake"),
+    step("audit", "Audit", "intake", { tone: "muted" }),
+  ],
+  edges: [
+    { id: "x1", source: "receive", target: "log" },
+    { id: "x2", source: "log", target: "pick", label: "queued" },
+    { id: "x3", source: "pick", target: "pack" },
+    { id: "x4", source: "pack", target: "ship" },
+    { id: "x5", source: "receive", target: "audit", style: "dashed" },
+  ],
+};

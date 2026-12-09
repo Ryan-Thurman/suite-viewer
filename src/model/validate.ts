@@ -33,6 +33,16 @@ export function validateViewModel(model: unknown): ValidationIssue[] {
       bad(`nodes[${i}].parent`, `unknown parent "${n.parent}"`);
     if (n?.parent === n?.id) bad(`nodes[${i}].parent`, "a node cannot be its own parent");
   });
+  // A sub-group's children sit in the group's lane (`laneLayout` ignores their own `lane`).
+  const nodeById = new Map(m.nodes!.flatMap((n) => (n?.id ? [[n.id, n] as const] : [])));
+  m.nodes!.forEach((n, i) => {
+    const group = n?.parent === undefined ? undefined : nodeById.get(n.parent);
+    if (n?.lane && group?.lane && n.lane !== group.lane)
+      bad(
+        `nodes[${i}].lane`,
+        `"${n.lane}" differs from the lane "${group.lane}" of its group "${group.id}"`,
+      );
+  });
   if (m.lanes !== undefined) {
     if (!Array.isArray(m.lanes)) bad("lanes", "must be an array");
     else {

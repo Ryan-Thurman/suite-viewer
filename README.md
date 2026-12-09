@@ -150,8 +150,29 @@ const pipeline: ViewModel = {
 - `laneLayout(model, { direction })` places nodes in labeled lanes: declare `model.lanes` (`{ id, title, subtitle?, hint? }`)
   and set `node.lane`. RIGHT (default) makes lanes columns with steps stacked top to bottom; DOWN makes lanes rows.
   Empty declared lanes stay, undeclared lane ids are appended, and nodes without a lane go in a final
-  "Unassigned" lane. Groups (`kind: "group"`) are ignored, and handles follow the lane direction, so an edge
-  between two steps of the same lane loops sideways (a known limit). `GraphCanvas layout="lane"` draws the lane backgrounds and headers.
+  "Unassigned" lane. `GraphCanvas layout="lane"` draws the lane backgrounds and headers. Edges play no part in
+  placement; steps keep model order (or `compare`).
+- Sub-groups: a `kind: "group"` node with `lane` is a labeled block inside that lane. It takes its place in the
+  step order, and the nodes whose `parent` is the group are stacked inside it under a title strip. The frame has
+  the usual collapse toggle; a collapsed sub-group shrinks to its title strip and its children go in `hidden`.
+  Children sit in the group's lane (`validateViewModel` flags a child whose own `lane` differs). One level only:
+  groups without a lane and deeper nesting are left out.
+- Handle sides: with a lane layout, `GraphCanvas` gives every edge explicit handles (cards render handles with the
+  ids `source-bottom`, `target-top`, ...). Edges between lanes follow the flow axis; an edge between two steps of
+  the same lane (also across a sub-group) connects along the lane (bottom to top for RIGHT, right to left for DOWN,
+  flipped when the target comes first) instead of looping sideways. This fixes edges between adjacent steps; an edge that skips a step (A to C with B
+  between) still runs behind B. Edges to a sub-group frame itself are not drawn. Other layouts keep their default handles.
+- ELK partitioning: `layout="lane-elk"` (or `elk.layoutLanes(model, options)`) puts each lane in an ELK partition, so
+  the edges order the steps while lanes keep their order (declared, then undeclared in first-seen order, then
+  "Unassigned"; `compare` does not apply, edges order the steps). The result has the same `lanes` and `laneDirection` as `laneLayout`, so the backgrounds look alike.
+  Steps in a lane follow ELK layers, so a lane with chained steps grows across the flow axis; all lanes share one length.
+  `LaneBox.count` counts cards, not sub-group frames.
+  It lays out top-level nodes only: sub-groups and nested nodes are not supported there (use `layout="lane"`).
+
+```tsx
+<GraphCanvas model={pipeline} layout="lane-elk" workerFactory={workerFactory} />;
+```
+
 - React Flow note: controlled nodes never get measured sizes, so the canvas sets `initialWidth` and
   `initialHeight` on every node; without them the MiniMap renders blank.
 

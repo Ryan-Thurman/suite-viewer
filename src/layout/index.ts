@@ -2,6 +2,7 @@ export { type BandLayoutOptions, bandLayout, byMetricDesc } from "./band";
 export {
   createElkAdapter,
   type ElkAdapter,
+  type ElkLaneOptions,
   type ElkLayoutOptions,
   type ElkWorkerFactory,
   type FlatEdge,

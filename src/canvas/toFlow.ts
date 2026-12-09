@@ -1,11 +1,22 @@
-import { type Edge, MarkerType, type Node } from "@xyflow/react";
+import { type Edge, MarkerType, type Node, Position } from "@xyflow/react";
+import { pickHandleSide, positionToHandleId } from "../helpers/node-geometry";
 import type { LaneBox, LayoutResult } from "../layout/types";
-import type { Tone, VEdge, ViewModel, VLane, VNode } from "../model/types";
+import type { Rect, Tone, VEdge, ViewModel, VLane, VNode } from "../model/types";
 
 export interface CardData extends Record<string, unknown> {
   node: VNode;
   color?: string;
   vertical: boolean;
+  /**
+   * Lane layouts only: the handles this card needs (stable ids, see `positionToHandleId`). When
+   * unset the card renders its default pair, following the flow axis.
+   */
+  handles?: CardHandle[];
+}
+export interface CardHandle {
+  id: string;
+  type: "source" | "target";
+  position: Position;
 }
 export interface FrameData extends Record<string, unknown> {
   node: VNode;
@@ -44,6 +55,9 @@ export const moreLabel = (n: VNode) => n.title || `+${n.moreOf?.length ?? 0} mor
 const cardLabel = (n: VNode) =>
   n.kind === "more" ? moreLabel(n) : n.subtitle ? `${n.title}, ${n.subtitle}` : n.title;
 
+const isFrameNode = (n: VNode, childCount: Map<string, number>) =>
+  n.kind === "group" || (childCount.get(n.id) ?? 0) > 0;
+
 const LANE_Z = -2; // below frames (-1) and cards
 
 function laneNode(box: LaneBox, index: number, direction: "DOWN" | "RIGHT"): Node {
@@ -68,6 +82,48 @@ function laneNode(box: LaneBox, index: number, direction: "DOWN" | "RIGHT"): Nod
       headerSize: box.headerSize,
     } satisfies LaneData,
   };
+}
+
+/**
+ * Lane layouts: explicit handle sides per edge. Edges between lanes follow the flow axis (RIGHT:
+ * right to left, DOWN: bottom to top). Edges inside one lane run along the lane, between the
+ * sides of the two steps that face each other, so they do not cross other steps.
+ */
+function laneHandles(
+  edges: VEdge[],
+  rects: Map<string, Rect>,
+  lanes: LaneBox[],
+  direction: "DOWN" | "RIGHT",
+) {
+  const laneOf = (r: Rect) => {
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    return lanes.findIndex(
+      ({ rect: l }) => cx >= l.x && cx <= l.x + l.width && cy >= l.y && cy <= l.y + l.height,
+    );
+  };
+  const [out, into] =
+    direction === "RIGHT" ? [Position.Right, Position.Left] : [Position.Bottom, Position.Top];
+  const needed = new Map<string, Map<string, CardHandle>>();
+  const need = (nodeId: string, type: CardHandle["type"], position: Position) => {
+    const id = positionToHandleId(position, type);
+    const list = needed.get(nodeId) ?? new Map<string, CardHandle>();
+    list.set(id, { id, type, position });
+    needed.set(nodeId, list);
+    return id;
+  };
+  const byEdge = new Map<string, { sourceHandle: string; targetHandle: string }>();
+  for (const e of edges) {
+    const s = rects.get(e.source);
+    const t = rects.get(e.target);
+    if (!s || !t) continue;
+    const same = laneOf(s) === laneOf(t);
+    byEdge.set(e.id, {
+      sourceHandle: need(e.source, "source", same ? pickHandleSide(s, t) : out),
+      targetHandle: need(e.target, "target", same ? pickHandleSide(t, s) : into),
+    });
+  }
+  return { byEdge, handles: (id: string) => [...(needed.get(id)?.values() ?? [])] };
 }
 
 const markerType = (e: VEdge) => (e.arrow === "open" ? MarkerType.Arrow : MarkerType.ArrowClosed);
@@ -116,12 +172,25 @@ export function modelToFlow(
     laneNode(box, index, layout.laneDirection ?? "RIGHT"),
   );
   const shown = new Set<string>();
+  const cardIds = new Set(
+    model.nodes
+      .filter((n) => layout.positions.has(n.id) && !isFrameNode(n, childCount))
+      .map((n) => n.id),
+  );
+  const lane = layout.lanes
+    ? laneHandles(
+        model.edges.filter((e) => cardIds.has(e.source) && cardIds.has(e.target)),
+        layout.positions,
+        layout.lanes,
+        layout.laneDirection ?? "RIGHT",
+      )
+    : undefined;
   for (const n of model.nodes) {
     const rect = layout.positions.get(n.id);
     if (!rect) continue;
     shown.add(n.id);
     const color = n.tags?.map((t) => options.colorOf?.(t)).find(Boolean);
-    const isFrame = n.kind === "group" || (childCount.get(n.id) ?? 0) > 0;
+    const isFrame = isFrameNode(n, childCount);
     const base = {
       id: n.id,
       position: { x: rect.x, y: rect.y },
@@ -153,17 +222,25 @@ export function modelToFlow(
         type: n.kind === "more" ? "more" : "card",
         ariaRole: "button",
         ariaLabel: cardLabel(n),
-        data: { node: n, color, vertical: direction !== "RIGHT" } satisfies CardData,
+        data: {
+          node: n,
+          color,
+          vertical: direction !== "RIGHT",
+          ...(lane && { handles: lane.handles(n.id) }),
+        } satisfies CardData,
       });
     }
   }
 
+  // Frames have no handles, so in lane layouts (explicit handle ids) an edge to one cannot be drawn.
+  const drawable = (id: string) => shown.has(id) && (!lane || cardIds.has(id));
   const edges: Edge[] = model.edges
-    .filter((e) => shown.has(e.source) && shown.has(e.target))
+    .filter((e) => drawable(e.source) && drawable(e.target))
     .map((e) => ({
       id: e.id,
       source: e.source,
       target: e.target,
+      ...lane?.byEdge.get(e.id),
       label: resolveEdgeLabel(e, options.edgeLabels),
       labelBgPadding: [6, 3],
       labelBgBorderRadius: 4,

@@ -5,7 +5,7 @@ export interface LaneBox {
   lane: VLane;
   /** Header plus steps; every lane rect in one layout has the same length. */
   rect: Rect;
-  /** Number of nodes placed in the lane. */
+  /** Number of cards placed in the lane; sub-group frames are not counted. */
   count: number;
   /** Header thickness: its height for RIGHT lanes, its width for DOWN lanes. */
   headerSize: number;

@@ -45,10 +45,12 @@ export interface GraphCanvasProps {
    */
   model: ViewModel;
   /**
-   * "elk": layered ELK; "band": banded DAG grid; "lane": labeled lanes (`model.lanes`, `node.lane`);
-   * "preset": use node.position and node.size.
+   * "elk": layered ELK; "band": banded DAG grid; "lane": labeled lanes (`model.lanes`, `node.lane`)
+   * in model order, with sub-groups; "lane-elk": the same lanes, but ELK partitioning orders the
+   * steps by their edges (top-level nodes only, no sub-groups); "preset": use node.position and
+   * node.size.
    */
-  layout?: "elk" | "band" | "lane" | "preset";
+  layout?: "elk" | "band" | "lane" | "lane-elk" | "preset";
   /** Runs ELK in a Web Worker. Without it ELK runs on the main thread. */
   workerFactory?: ElkWorkerFactory;
   onSelect?: (node: VNode | null) => void;
@@ -217,11 +219,13 @@ function Inner({
       const result =
         layout === "elk"
           ? await adapter.layoutModel(effective)
-          : layout === "band"
-            ? bandLayout(effective)
-            : layout === "lane"
-              ? laneLayout(effective)
-              : presetLayout(effective);
+          : layout === "lane-elk"
+            ? await adapter.layoutLanes(effective)
+            : layout === "band"
+              ? bandLayout(effective)
+              : layout === "lane"
+                ? laneLayout(effective)
+                : presetLayout(effective);
       if (live) setFlow(modelToFlow(effective, result, opts));
     })().catch((err) => console.error("suite-viewer: layout failed", err));
     return () => {
@@ -237,7 +241,8 @@ function Inner({
   // Tab order is DOM order, which follows this array order. Lane layouts default to RIGHT
   // (read lane by lane), matching laneLayout's own default.
   const readingDirection =
-    model.layout?.direction ?? (layout === "lane" ? ("RIGHT" as const) : undefined);
+    model.layout?.direction ??
+    (layout === "lane" || layout === "lane-elk" ? ("RIGHT" as const) : undefined);
   const ordered = useMemo(
     () => sortForTabOrder(overlaid.nodes, { direction: readingDirection, tabOrder }),
     [overlaid.nodes, readingDirection, tabOrder],

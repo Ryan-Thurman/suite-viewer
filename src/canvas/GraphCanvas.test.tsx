@@ -2,11 +2,12 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { MarkerType } from "@xyflow/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { syntheticModel } from "../../test/fixture";
+import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
 import type { ViewModel } from "../model/types";
 import { GraphCanvas } from "./GraphCanvas";
 import { applyOverlay } from "./overlay";
-import { modelToFlow, resolveEdgeLabel } from "./toFlow";
+import { type CardData, modelToFlow, resolveEdgeLabel } from "./toFlow";
 
 beforeAll(() => {
   class RO {
@@ -455,5 +456,181 @@ describe("GraphCanvas more node", () => {
     await waitFor(() => expect(queryByText("Member One")).not.toBeNull());
     expect(container.querySelector(".vw-more")).toBeNull();
     expect(opened).toBe(0);
+  });
+});
+
+describe("lane handle sides", () => {
+  const step = (id: string, lane: string, extra = {}) => ({
+    id,
+    kind: "step",
+    title: id,
+    lane,
+    ...extra,
+  });
+  const m = {
+    version: 1 as const,
+    id: "h",
+    lanes: [
+      { id: "a", title: "A" },
+      { id: "b", title: "B" },
+    ],
+    nodes: [
+      step("a1", "a"),
+      step("a2", "a"),
+      { id: "grp", kind: "group", title: "Group", lane: "a" },
+      step("a3", "a", { parent: "grp" }),
+      step("b1", "b"),
+    ],
+    edges: [
+      { id: "down", source: "a1", target: "a2" },
+      { id: "up", source: "a2", target: "a1" },
+      { id: "cross", source: "a2", target: "b1" },
+      { id: "into-group", source: "a2", target: "a3" },
+    ],
+  };
+  const handlesOf = (r: ReturnType<typeof modelToFlow>, id: string) =>
+    (r.nodes.find((n) => n.id === id)!.data as CardData).handles?.map((h) => h.id).sort();
+  const edge = (r: ReturnType<typeof modelToFlow>, id: string) => r.edges.find((e) => e.id === id)!;
+
+  it("RIGHT lanes: same-lane edges run top/bottom, cross-lane edges left/right", () => {
+    const r = modelToFlow(m, laneLayout(m));
+    expect(edge(r, "down")).toMatchObject({
+      sourceHandle: "source-bottom",
+      targetHandle: "target-top",
+    });
+    expect(edge(r, "up")).toMatchObject({
+      sourceHandle: "source-top",
+      targetHandle: "target-bottom",
+    });
+    expect(edge(r, "cross")).toMatchObject({
+      sourceHandle: "source-right",
+      targetHandle: "target-left",
+    });
+    // Steps inside a sub-group count as the same lane.
+    expect(edge(r, "into-group")).toMatchObject({
+      sourceHandle: "source-bottom",
+      targetHandle: "target-top",
+    });
+    expect(handlesOf(r, "a1")).toEqual(["source-bottom", "target-bottom"]);
+    expect(handlesOf(r, "b1")).toEqual(["target-left"]);
+  });
+
+  it("DOWN lanes: same-lane edges run left/right, cross-lane edges top/bottom", () => {
+    const r = modelToFlow(m, laneLayout(m, { direction: "DOWN" }));
+    expect(edge(r, "down")).toMatchObject({
+      sourceHandle: "source-right",
+      targetHandle: "target-left",
+    });
+    expect(edge(r, "up")).toMatchObject({
+      sourceHandle: "source-left",
+      targetHandle: "target-right",
+    });
+    expect(edge(r, "cross")).toMatchObject({
+      sourceHandle: "source-bottom",
+      targetHandle: "target-top",
+    });
+  });
+
+  it("leaves other layouts on the default handles", () => {
+    const r = modelToFlow(m, {
+      positions: new Map([["a1", { x: 0, y: 0, width: 1, height: 1 }]]),
+      width: 1,
+      height: 1,
+    });
+    expect(edge(modelToFlow(m, laneLayout(m)), "down").sourceHandle).toBeDefined();
+    expect((r.nodes[0].data as CardData).handles).toBeUndefined();
+    expect(r.edges).toEqual([]);
+  });
+});
+
+describe("GraphCanvas lane features", () => {
+  const model = {
+    version: 1 as const,
+    id: "sub",
+    lanes: [
+      { id: "intake", title: "Intake" },
+      { id: "fulfil", title: "Fulfil" },
+    ],
+    nodes: [
+      { id: "r", kind: "step", title: "Receive", lane: "intake" },
+      { id: "g", kind: "group", title: "Checks", lane: "intake" },
+      { id: "c1", kind: "step", title: "Schema", parent: "g" },
+      { id: "c2", kind: "step", title: "Rules", parent: "g" },
+      { id: "p", kind: "step", title: "Pack", lane: "fulfil" },
+      { id: "s1", kind: "step", title: "Label", lane: "fulfil" },
+      { id: "more", kind: "more", title: "", moreOf: ["s1"], lane: "fulfil" },
+    ],
+    edges: [
+      { id: "e1", source: "r", target: "c1" },
+      { id: "e2", source: "c2", target: "p" },
+      { id: "e3", source: "p", target: "s1" },
+    ],
+  };
+  const wrap = (props: object) => (
+    <div style={{ width: 800, height: 600 }}>
+      <GraphCanvas model={model} minimap={false} {...props} />
+    </div>
+  );
+
+  it("renders a titled sub-group frame with a toggle that hides its children", async () => {
+    const { container } = render(wrap({ layout: "lane" }));
+    await waitFor(() => expect(container.querySelectorAll(".vw-frame").length).toBe(1));
+    expect(container.querySelector(".vw-frame-head")?.textContent).toContain("Checks");
+    // Tab order: lane by lane, top to bottom, children inside the group between its neighbours.
+    const order = [...container.querySelectorAll(".vw-card-title")].map((e) => e.textContent);
+    expect(order).toEqual(["Receive", "Schema", "Rules", "Pack"]);
+    fireEvent.click(container.querySelector(".vw-frame-toggle")!);
+    await waitFor(() => expect(container.querySelector(".vw-frame-toggle")?.textContent).toBe("+"));
+    await waitFor(() =>
+      expect([...container.querySelectorAll(".vw-card-title")].map((e) => e.textContent)).toEqual([
+        "Receive",
+        "Pack",
+      ]),
+    );
+  });
+
+  it("dims around a highlighted step, keeping its sub-group lit, and renders +N more in a lane", async () => {
+    const { container } = render(wrap({ layout: "lane", highlightIds: new Set(["c1"]) }));
+    await waitFor(() => expect(container.querySelectorAll(".vw-frame").length).toBe(1));
+    expect(container.querySelector(".react-flow__node-frame")?.classList.contains("vw-dim")).toBe(
+      false,
+    );
+    const dim = (t: string) =>
+      [...container.querySelectorAll(".react-flow__node-card")]
+        .find((n) => n.textContent?.includes(t))
+        ?.classList.contains("vw-dim");
+    expect(dim("Schema")).toBe(false);
+    expect(dim("Pack")).toBe(true);
+    expect(container.querySelector(".vw-more")?.textContent).toContain("+1 more");
+  });
+
+  it("lane-elk draws the lane backgrounds from ELK partitions", async () => {
+    const { container } = render(wrap({ layout: "lane-elk" }));
+    await waitFor(() => expect(container.querySelectorAll(".vw-lane").length).toBe(2), {
+      timeout: 15000,
+    });
+    expect(container.querySelectorAll(".vw-frame").length).toBe(0);
+    expect(container.querySelectorAll(".vw-card").length).toBe(2); // r and p; s1 is folded into the "more" node
+  }, 20000);
+});
+
+describe("lane layouts and frame endpoints", () => {
+  it("drops edges that end at a sub-group frame, which has no handles", () => {
+    const m = {
+      version: 1 as const,
+      id: "f",
+      lanes: [{ id: "a", title: "A" }],
+      nodes: [
+        { id: "s", kind: "step", title: "S", lane: "a" },
+        { id: "g", kind: "group", title: "G", lane: "a" },
+        { id: "c", kind: "step", title: "C", parent: "g" },
+      ],
+      edges: [
+        { id: "to-frame", source: "s", target: "g" },
+        { id: "to-child", source: "s", target: "c" },
+      ],
+    };
+    const r = modelToFlow(m, laneLayout(m));
+    expect(r.edges.map((e) => e.id)).toEqual(["to-child"]);
   });
 });

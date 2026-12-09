@@ -9,10 +9,16 @@ permissions:
 
 jobs:
   check:
+    name: check (Node ${{ matrix.node }}, React ${{ matrix.react }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         node: [22, 24]
+        react: [18]
+        # One React 19 leg on the newest Node keeps CI lean; the committed lockfile stays on React 18.
+        include:
+          - node: 24
+            react: 19
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -21,6 +27,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # CI only: switch the devDependencies to React 19 after the locked install. Nothing is committed.
+      - name: Use React 19
+        if: matrix.react == 19
+        run: pnpm add -D react@^19 react-dom@^19 @types/react@^19 @types/react-dom@^19
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

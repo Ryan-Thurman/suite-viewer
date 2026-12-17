@@ -1,6 +1,6 @@
 import { StrictMode, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { GraphCanvas, type GraphCanvasHandle, type VNode } from "../src";
+import { findRoute, GraphCanvas, type GraphCanvasHandle, type VNode } from "../src";
 import ElkWorker from "../src/elk-worker?worker";
 import "../src/styles.css";
 import { demoModel, partitionModel, pipelineModel, subgroupModel, tagColors } from "./model";
@@ -37,6 +37,9 @@ function App() {
   const [opened, setOpened] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>("viewport");
   const [message, setMessage] = useState<string | null>(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [anyDirection, setAnyDirection] = useState(false);
   const canvas = useRef<GraphCanvasHandle>(null);
 
   const model = models[view];
@@ -56,10 +59,25 @@ function App() {
     return ids;
   }, [highlight, sel, model]);
 
+  // Route journey between the two picked nodes. Memoized: a new object resets the step.
+  const routeTargets = useMemo(
+    () => model.nodes.filter((n) => n.kind !== "more" && n.kind !== "group"),
+    [model],
+  );
+  const journey = useMemo(
+    () =>
+      from && to
+        ? findRoute(model, from, to, { direction: anyDirection ? "any" : "forward" })
+        : undefined,
+    [model, from, to, anyDirection],
+  );
+
   const changeView = (next: View) => {
     setView(next);
     setSel(null);
     setOpened(null);
+    setFrom("");
+    setTo("");
   };
 
   const exportAs = (kind: "svg" | "png") => {
@@ -107,6 +125,34 @@ function App() {
           highlight
         </label>
         <label>
+          route{" "}
+          <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="route from">
+            <option value="">from</option>
+            {routeTargets.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.title}
+              </option>
+            ))}
+          </select>{" "}
+          <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="route to">
+            <option value="">to</option>
+            {routeTargets.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={anyDirection}
+            onChange={(e) => setAnyDirection(e.target.checked)}
+          />{" "}
+          any direction
+        </label>
+        {from && to && !journey && <span className="error">no route</span>}
+        <label>
           scope{" "}
           <select value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
             <option value="viewport">viewport</option>
@@ -135,6 +181,7 @@ function App() {
           onOpen={(node) => setOpened(node.title)}
           selectedId={sel?.id}
           highlightIds={highlightIds}
+          journey={journey}
         />
       </div>
     </>

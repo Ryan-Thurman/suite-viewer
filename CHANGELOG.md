@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Route journey: `Journey` and `JourneyStep` types, `findRoute` (shortest route between two nodes) and
+  `resolveJourneyEdges`. New `GraphCanvas` props `journey`, `journeyStep`, `onJourneyStep`, `journeyControls`
+  and `journeyInterval`. They mark the route with `vw-journey*` classes, dim the rest, pan to the active step
+  and show a step panel with previous, play and next. `applyOverlay` takes a `journey` (`JourneyOverlay`). New
+  theme tokens `--vw-journey`, `--vw-journey-active` and `--vw-journey-edge-width`. The demo has a route picker.
+
 ## 0.3.0
 
 Lane sub-groups, ELK lane partitioning and an export fix. All additions are optional; 0.2.0 models

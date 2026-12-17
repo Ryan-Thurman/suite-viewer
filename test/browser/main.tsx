@@ -4,7 +4,7 @@ import ElkWorker from "../../src/elk-worker?worker";
 import "../../src/styles.css";
 
 // Fixture page for the Playwright suite. Synthetic data only.
-// Query: ?theme=light|dark. `window.canvas` is the GraphCanvas ref handle.
+// Query: ?theme=light|dark, ?flow=animate|still|off (edgeFlow). `window.canvas` is the GraphCanvas ref handle.
 declare global {
   interface Window {
     canvas: GraphCanvasHandle | null;
@@ -38,6 +38,8 @@ const workerFactory = () => new ElkWorker();
 const colorOf = (tag: string) => (tag === "even" ? "var(--vw-tone-info)" : undefined);
 
 const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
+const flowParam = new URLSearchParams(location.search).get("flow");
+const edgeFlow = flowParam === "still" || flowParam === "off" ? flowParam : "animate";
 const stage = document.getElementById("stage")!;
 stage.dataset.theme = theme;
 stage.style.colorScheme = theme;
@@ -50,5 +52,6 @@ createRoot(stage).render(
     model={model}
     workerFactory={workerFactory}
     colorOf={colorOf}
+    edgeFlow={edgeFlow}
   />,
 );

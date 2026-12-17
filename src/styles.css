@@ -276,3 +276,38 @@
   fill: var(--vw-edge-label-text);
   font-size: var(--vw-font-size-caption);
 }
+
+/* Edge flow (GraphCanvas edgeFlow): an overlay path with pathLength=1 on the one-hop edges of the
+   hovered or focused node. It exists only while a node has hover or focus, so nothing animates
+   otherwise. The dash moves from source to target; the color says whether the edge leaves the
+   node (out) or arrives at it (in). "still" and prefers-reduced-motion draw it solid and unmoving. */
+.vw-root .vw-edge-flow {
+  stroke-dasharray: var(--vw-edge-flow-dash);
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: vw-edge-flow var(--vw-edge-flow-duration) linear infinite;
+}
+.vw-root .vw-edge-flow-out {
+  stroke: var(--vw-edge-flow-out);
+}
+.vw-root .vw-edge-flow-in {
+  stroke: var(--vw-edge-flow-in);
+}
+.vw-root[data-edge-flow="still"] .vw-edge-flow {
+  stroke-dasharray: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vw-root .vw-edge-flow {
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
+@keyframes vw-edge-flow {
+  from {
+    stroke-dashoffset: var(--vw-edge-flow-period);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

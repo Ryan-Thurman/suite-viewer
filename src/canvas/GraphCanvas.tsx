@@ -4,6 +4,7 @@ import {
   type Edge,
   MiniMap,
   type Node,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -22,6 +23,7 @@ import { bandLayout } from "../layout/band";
 import { createElkAdapter, type ElkWorkerFactory } from "../layout/elk";
 import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
+import { type Journey, resolveJourneyEdges } from "../model/journey";
 import { applyMoreNodes } from "../model/more";
 import type { Rect, VEdge, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
@@ -29,7 +31,7 @@ import { type ExportOptions, toPng, toSvg } from "./export";
 import { FrameNode } from "./FrameNode";
 import { LaneNode } from "./LaneNode";
 import { MoreNode } from "./MoreNode";
-import { applyOverlay, type OverlayOptions } from "./overlay";
+import { applyOverlay, type JourneyOverlay, type OverlayOptions } from "./overlay";
 import { isFocusableNode, sortForTabOrder } from "./tabOrder";
 import { type CardData, modelToFlow, resolveEdgeLabel, type ToFlowOptions } from "./toFlow";
 
@@ -75,6 +77,21 @@ export interface GraphCanvasProps {
   nodeClassName?: OverlayOptions["nodeClassName"];
   /** A "+N more" node was clicked (or Enter/Space) and its members are now shown. */
   onExpandMore?: (node: VNode) => void;
+  /**
+   * A route or flow to walk through (`findRoute`, or steps from your own data). Its nodes and edges
+   * get `vw-journey` classes, the rest is dimmed (unless `highlightIds` is set), and the view pans to
+   * the active step. A step whose node is hidden in a "+N more" node or a collapsed frame shows on
+   * that node. Changing it does not re-run the layout.
+   */
+  journey?: Journey;
+  /** Active step index (controlled). Without it the canvas keeps its own, reset to 0 per journey. */
+  journeyStep?: number;
+  /** The step controls (or playback) moved to another step. */
+  onJourneyStep?: (index: number) => void;
+  /** Shows the step panel (previous, play, next, step label) while a journey is set. Default true. */
+  journeyControls?: boolean;
+  /** Milliseconds per step when playing. Default 1500. */
+  journeyInterval?: number;
   colorOf?: ToFlowOptions["colorOf"];
   edgeLabels?: ToFlowOptions["edgeLabels"];
   minimap?: boolean;
@@ -115,6 +132,13 @@ function presetLayout(model: ViewModel): LayoutResult {
   return { positions, width, height };
 }
 
+/** Step label: its own label, else the node title, else the node id. */
+function journeyLabel(journey: Journey, index: number, model: ViewModel): string {
+  const s = journey.steps[index];
+  if (!s) return "";
+  return s.label ?? model.nodes.find((n) => n.id === s.node)?.title ?? s.node;
+}
+
 function Inner({
   handleRef,
   model,
@@ -127,6 +151,11 @@ function Inner({
   highlightIds,
   nodeClassName,
   onExpandMore,
+  journey,
+  journeyStep,
+  onJourneyStep,
+  journeyControls = true,
+  journeyInterval = 1500,
   colorOf,
   edgeLabels = "hover",
   minimap = true,
@@ -233,10 +262,72 @@ function Inner({
     };
   }, [effective, layout, adapter, colorOf, edgeLabels, toggle, model.layout?.direction]);
 
+  // Journey step: controlled by journeyStep, otherwise local and reset when the journey changes.
+  const [ownStep, setOwnStep] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [stepsOf, setStepsOf] = useState(journey);
+  if (stepsOf !== journey) {
+    // Adjusting state during render: React re-renders at once, before effects run.
+    setStepsOf(journey);
+    setOwnStep(0);
+    setPlaying(false);
+  }
+  const stepCount = journey?.steps.length ?? 0;
+  const step = Math.max(0, Math.min(stepCount - 1, journeyStep ?? ownStep));
+  const goTo = useCallback(
+    (index: number) => {
+      const next = Math.max(0, Math.min(stepCount - 1, index));
+      setOwnStep(next);
+      onJourneyStep?.(next);
+    },
+    [stepCount, onJourneyStep],
+  );
+  useEffect(() => {
+    if (!playing) return;
+    if (step >= stepCount - 1) {
+      setPlaying(false);
+      return;
+    }
+    const t = setTimeout(() => goTo(step + 1), journeyInterval);
+    return () => clearTimeout(t);
+  }, [playing, step, stepCount, journeyInterval, goTo]);
+
+  // Each step's node mapped to the node drawn for it: itself, the "+N more" node hiding it, or the
+  // nearest drawn ancestor (a collapsed frame).
+  const journeyEdges = useMemo(
+    () => (journey ? resolveJourneyEdges(model, journey) : []),
+    [model, journey],
+  );
+  const journeyNodes = useMemo(() => {
+    if (!journey) return [];
+    const drawn = new Set(flow.nodes.map((n) => n.id));
+    const parentOf = new Map(model.nodes.map((n) => [n.id, n.parent]));
+    const owner = new Map<string, string>();
+    for (const n of effective.nodes) for (const m of n.moreOf ?? []) owner.set(m, n.id);
+    return journey.steps.map(({ node }) => {
+      for (let cur: string | undefined = node; cur !== undefined; cur = parentOf.get(cur)) {
+        if (drawn.has(cur)) return cur;
+        const more = owner.get(cur);
+        if (more && drawn.has(more)) return more;
+      }
+      return undefined;
+    });
+  }, [journey, flow.nodes, model.nodes, effective.nodes]);
+  const journeyOverlay = useMemo<JourneyOverlay | undefined>(
+    () => (journey ? { nodes: journeyNodes, edges: journeyEdges, step } : undefined),
+    [journey, journeyNodes, journeyEdges, step],
+  );
+
   // Highlight and caller classes are a mapping step after layout: changing them never re-lays out.
   const overlaid = useMemo(
-    () => applyOverlay(flow, { highlightIds, nodeClassName, modelNodes: effective.nodes }),
-    [flow, highlightIds, nodeClassName, effective.nodes],
+    () =>
+      applyOverlay(flow, {
+        highlightIds,
+        nodeClassName,
+        modelNodes: effective.nodes,
+        journey: journeyOverlay,
+      }),
+    [flow, highlightIds, nodeClassName, effective.nodes, journeyOverlay],
   );
   // Tab order is DOM order, which follows this array order. Lane layouts default to RIGHT
   // (read lane by lane), matching laneLayout's own default.
@@ -247,16 +338,44 @@ function Inner({
     () => sortForTabOrder(overlaid.nodes, { direction: readingDirection, tabOrder }),
     [overlaid.nodes, readingDirection, tabOrder],
   );
+  const activeId = journey ? journeyNodes[step] : undefined;
   const nodes = useMemo(
     () =>
       ordered.map((n) => {
         const selected = n.id === selectedId;
+        const current = n.id === activeId ? { "aria-current": "step" as const } : undefined;
         return isFocusableNode(n)
-          ? { ...n, selected, domAttributes: { "aria-pressed": selected } }
-          : { ...n, selected };
+          ? { ...n, selected, domAttributes: { "aria-pressed": selected, ...current } }
+          : { ...n, selected, ...(current && { domAttributes: current }) };
       }),
-    [ordered, selectedId],
+    [ordered, selectedId, activeId],
   );
+
+  // Pan to the active step once per journey and step, as soon as its node is laid out.
+  const panned = useRef<{ journey?: Journey; step: number; id?: string }>({ step: -1 });
+  useEffect(() => {
+    if (!journey || activeId === undefined) return;
+    const last = panned.current;
+    if (last.journey === journey && last.step === step && last.id === activeId) return;
+    const target = flow.nodes.find((n) => n.id === activeId);
+    if (!target) return;
+    panned.current = { journey, step, id: activeId };
+    // Absolute position: walk up through parent frames.
+    let x = target.position.x;
+    let y = target.position.y;
+    for (let p = target.parentId; p; ) {
+      const parent = flow.nodes.find((n) => n.id === p);
+      if (!parent) break;
+      x += parent.position.x;
+      y += parent.position.y;
+      p = parent.parentId;
+    }
+    void setCenter(
+      x + (target.width ?? target.initialWidth ?? 0) / 2,
+      y + (target.height ?? target.initialHeight ?? 0) / 2,
+      { zoom: getZoom(), duration: 300 },
+    );
+  }, [journey, step, activeId, flow.nodes, setCenter, getZoom]);
   // Focusable nodes in Tab order, and their view-model nodes by id.
   const tabStops = useMemo(() => ordered.filter(isFocusableNode), [ordered]);
   const vnodeById = useMemo(
@@ -379,6 +498,51 @@ function Inner({
         <Background gap={24} color="var(--vw-dot)" />
         {controls && <Controls showInteractive={false} />}
         {minimap && <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="transparent" />}
+        {journey && journeyControls && stepCount > 0 && (
+          <Panel position="top-center" className="vw-journey-panel">
+            <button
+              type="button"
+              aria-label="Previous step"
+              disabled={step === 0}
+              onClick={() => {
+                setPlaying(false);
+                goTo(step - 1);
+              }}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              aria-label={playing ? "Pause" : "Play"}
+              onClick={() => {
+                if (!playing && step >= stepCount - 1) goTo(0);
+                setPlaying(!playing);
+              }}
+            >
+              {playing ? "❚❚" : "▶"}
+            </button>
+            <button
+              type="button"
+              aria-label="Next step"
+              disabled={step >= stepCount - 1}
+              onClick={() => {
+                setPlaying(false);
+                goTo(step + 1);
+              }}
+            >
+              ›
+            </button>
+            <span className="vw-journey-step" aria-live="polite">
+              <span className="vw-journey-count">
+                {step + 1} / {stepCount}
+              </span>{" "}
+              {journeyLabel(journey, step, model)}
+              {journey.steps[step]?.detail && (
+                <span className="vw-journey-detail">{journey.steps[step].detail}</span>
+              )}
+            </span>
+          </Panel>
+        )}
       </ReactFlow>
     </div>
   );

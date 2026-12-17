@@ -182,6 +182,71 @@
 .vw-root .react-flow__edge {
   transition: opacity 0.15s ease;
 }
+/* Journey (GraphCanvas journey). Edge strokes are inline styles, hence !important. */
+.vw-root .react-flow__node.vw-journey-visited .vw-card,
+.vw-root .react-flow__node.vw-journey-visited .vw-more {
+  border-color: var(--vw-journey);
+}
+.vw-root .react-flow__node.vw-journey-active {
+  outline: 3px solid var(--vw-journey-active);
+  outline-offset: 3px;
+  border-radius: var(--vw-radius);
+}
+.vw-root .react-flow__edge.vw-journey .react-flow__edge-path {
+  stroke-dasharray: var(--vw-edge-dash);
+}
+.vw-root .react-flow__edge.vw-journey-visited .react-flow__edge-path {
+  stroke: var(--vw-journey) !important;
+  stroke-width: var(--vw-journey-edge-width) !important;
+  stroke-dasharray: none;
+}
+.vw-journey-panel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  max-width: min(640px, 80%);
+  background: var(--vw-panel);
+  border: 1px solid var(--vw-border);
+  border-radius: var(--vw-radius);
+  color: var(--vw-text);
+  font-family: var(--vw-font);
+  font-size: var(--vw-font-size-body);
+}
+.vw-journey-panel button {
+  font: inherit;
+  line-height: 1;
+  min-width: 28px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--vw-border);
+  background: var(--vw-panel-2);
+  color: var(--vw-text);
+  cursor: pointer;
+}
+.vw-journey-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.vw-journey-panel button:focus-visible {
+  outline: 2px solid var(--vw-focus-ring, var(--vw-accent));
+  outline-offset: 1px;
+}
+.vw-journey-step {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vw-journey-count {
+  color: var(--vw-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vw-journey-detail {
+  margin-left: 8px;
+  color: var(--vw-muted);
+  font-size: var(--vw-font-size-caption);
+}
 .vw-more {
   box-sizing: border-box;
   width: 100%;

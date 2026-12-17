@@ -12,7 +12,8 @@
   or change one.
 - Colors go through tones, tags and `--vw-*` CSS variables, never literals in components.
 - `pnpm test:browser` runs real-browser checks (Playwright, headless Chromium) that jsdom cannot cover: SVG and
-  PNG export (viewport and whole-diagram scope, light and dark) and Tab panning to an off-screen node. Run
+  PNG export (viewport and whole-diagram scope, light and dark), Tab panning to an off-screen node, and the
+  edge flow on hover and focus (motion, still setting, reduced motion). Run
   `pnpm exec playwright install chromium` once. Exports are compared to the pixel snapshots in
   `test/browser/__snapshots__/<platform>/` (`maxDiffPixelRatio` 0.0005); after an intended visual change,
   refresh them with `pnpm test:browser --update-snapshots` and review the images. Fonts and antialiasing

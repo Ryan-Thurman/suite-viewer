@@ -30,6 +30,13 @@
   --vw-edge-label-bg: var(--vw-panel);
   --vw-edge-label-text: var(--vw-muted);
   --vw-edge-label-border: var(--vw-border);
+  /* Edge flow on the hovered or focused node: one color per direction, dash and cycle as fractions
+     of each edge's length (the overlay path uses pathLength=1). */
+  --vw-edge-flow-out: var(--vw-accent);
+  --vw-edge-flow-in: var(--vw-tone-warn);
+  --vw-edge-flow-dash: 0.04 0.04;
+  --vw-edge-flow-period: 0.08;
+  --vw-edge-flow-duration: 0.8s;
   --vw-dim-opacity: 0.25;
   --vw-radius: 8px;
   --vw-font: system-ui, -apple-system, "Segoe UI", sans-serif;

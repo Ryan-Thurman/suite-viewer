@@ -12,6 +12,6 @@ export { FrameNode } from "./FrameNode";
 export { GraphCanvas, type GraphCanvasHandle, type GraphCanvasProps } from "./GraphCanvas";
 export { LaneNode } from "./LaneNode";
 export { MoreNode } from "./MoreNode";
-export { applyOverlay, type OverlayOptions } from "./overlay";
+export { applyOverlay, type JourneyOverlay, type OverlayOptions } from "./overlay";
 export { isFocusableNode, sortForTabOrder, type TabOrderOptions } from "./tabOrder";
 export { type LaneData, modelToFlow, type ToFlowOptions } from "./toFlow";

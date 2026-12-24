@@ -38,6 +38,10 @@
   --vw-edge-flow-period: 0.08;
   --vw-edge-flow-duration: 0.8s;
   --vw-dim-opacity: 0.25;
+  /* Journey (GraphCanvas journey): route color, the active step, and the edge width on the route. */
+  --vw-journey: var(--vw-accent);
+  --vw-journey-active: var(--vw-accent);
+  --vw-journey-edge-width: 2.5px;
   --vw-radius: 8px;
   --vw-font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --vw-font-size-caption: 11px;

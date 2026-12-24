@@ -5,7 +5,8 @@
 - Edge flow: the one-hop edges of the hovered or keyboard-focused card get a dash flowing from source to
   target, in one color for outgoing edges (`--vw-edge-flow-out`) and one for incoming (`--vw-edge-flow-in`).
   The overlay uses `pathLength=1`. New `GraphCanvas` prop `edgeFlow` (`"animate"` default, `"still"`,
-  `"off"`); `prefers-reduced-motion: reduce` always draws it still. Keyboard focus now also reveals edge
+  `"off"`); still is a translucent halo, and `prefers-reduced-motion: reduce` always draws it still.
+  Keyboard focus (`:focus-visible`, not a mouse click) now also reveals edge
   labels in `edgeLabels="hover"` mode.
 
 ## 0.3.0

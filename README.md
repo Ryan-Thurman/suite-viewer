@@ -91,15 +91,17 @@ While a card is hovered or has keyboard focus, `GraphCanvas` reveals the labels 
 draws a dash flowing from source to target over each of them: `--vw-edge-flow-out` (default the accent) on
 edges that leave the node, `--vw-edge-flow-in` (default the warn tone) on edges that arrive at it. The
 overlay path uses `pathLength=1`, so the dash (`--vw-edge-flow-dash`, `--vw-edge-flow-period`) and the cycle
-(`--vw-edge-flow-duration`) are the same on short and long edges. Nothing animates while no node has hover
-or focus.
+(`--vw-edge-flow-duration`) are the same on short and long edges. Keep `--vw-edge-flow-dash` and
+`--vw-edge-flow-period` matched (the period is one dash plus one gap), or the motion jumps each cycle.
+Keyboard focus means `:focus-visible`, so a mouse click alone does not keep the flow on. Frames and lanes
+do not take the flow from a focused card. Nothing animates while no card has hover or keyboard focus.
 
 ```tsx
 <GraphCanvas model={model} edgeFlow="still" />; // "animate" (default) | "still" | "off"
 ```
 
-`"still"` keeps the two colors as solid lines without motion, and `prefers-reduced-motion: reduce` always
-shows the still variant. `"off"` only reveals the labels.
+`"still"` shows the two colors as wide translucent halos without motion (dashed and dotted edges keep their
+pattern), and `prefers-reduced-motion: reduce` always shows the still variant. `"off"` only reveals the labels.
 
 #### Highlight and +N more
 
@@ -203,7 +205,7 @@ Pure functions over React Flow nodes and edges, exported from the root entry: `a
 
 Tab moves between cards in reading order (row by row for `DOWN`, column by column for `RIGHT`; override
 with `tabOrder={(a, b) => number}`), Enter or Space calls `onOpen`, and the focus ring color is
-`--vw-focus-ring`. A focused card shows its edge flow and labels like a hovered one. Off-screen cards are panned into view as you Tab. Frame bodies are not Tab stops, but
+`--vw-focus-ring`. A card with keyboard focus shows its edge flow and labels like a hovered one. Off-screen cards are panned into view as you Tab. Frame bodies are not Tab stops, but
 their collapse toggles are (they come before the cards in DOM order).
 
 ```tsx

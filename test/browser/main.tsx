@@ -4,7 +4,7 @@ import ElkWorker from "../../src/elk-worker?worker";
 import "../../src/styles.css";
 
 // Fixture page for the Playwright suite. Synthetic data only.
-// Query: ?theme=light|dark, ?flow=animate|still|off (edgeFlow). `window.canvas` is the GraphCanvas ref handle.
+// Query: ?theme=light|dark, ?flow=animate|still|off (edgeFlow), ?lines (dashed and dotted edges). `window.canvas` is the GraphCanvas ref handle.
 declare global {
   interface Window {
     canvas: GraphCanvasHandle | null;
@@ -30,6 +30,11 @@ for (let i = 0; i < 24; i++) {
       target: `n${i}`,
       tone: "bad",
     });
+}
+// n1 has e1 (incoming), e4 (dashed) and e5 (dotted).
+if (new URLSearchParams(location.search).has("lines")) {
+  edges[3].style = "dashed";
+  edges[4].style = "dotted";
 }
 const model: ViewModel = { version: 1, id: "fixture", title: "Fixture", nodes, edges };
 

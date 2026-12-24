@@ -34,6 +34,7 @@ import { MoreNode } from "./MoreNode";
 import { applyOverlay, type OverlayOptions } from "./overlay";
 import { isFocusableNode, sortForTabOrder } from "./tabOrder";
 import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
+import { ReleaseNodeContext } from "./useReleaseOnUnmount";
 
 const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode, more: MoreNode };
 const edgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge };
@@ -83,8 +84,9 @@ export interface GraphCanvasProps {
   /**
    * The one-hop edges of the hovered or keyboard-focused node. "animate" (default): a dash flows
    * from source to target, in one color for edges leaving the node and another for edges arriving
-   * at it. "still": the same colors without motion. "off": no flow. Motion runs only while a node
-   * has hover or focus, and `prefers-reduced-motion: reduce` always shows the still variant.
+   * at it. "still": the same colors as translucent halos without motion. "off": no flow. Motion
+   * runs only while a node has hover or keyboard focus (`:focus-visible`), and
+   * `prefers-reduced-motion: reduce` always shows the still variant.
    */
   edgeFlow?: "animate" | "still" | "off";
   minimap?: boolean;
@@ -105,6 +107,15 @@ export interface GraphCanvasHandle {
   toPng(options?: Omit<ExportOptions, "bounds">): Promise<string>;
   /** Fits the whole diagram into the view. */
   fitView(): void;
+}
+
+/** Mouse clicks focus a node too; only keyboard focus counts. Engines without the selector count all. */
+export function isFocusVisible(el: Element): boolean {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return true;
+  }
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -342,13 +353,20 @@ function Inner({
   };
 
   // Keyboard focus on a card counts like hover: it reveals labels and drives the edge flow.
+  // Only Tab stops take either, so a frame or lane under the pointer does not hide the focused card.
   const onFocus = (ev: React.FocusEvent) => {
-    const id = (ev.target as HTMLElement).closest<HTMLElement>(".react-flow__node")?.dataset.id;
-    setFocused(id !== undefined && vnodeById.has(id) ? id : null);
+    const target = ev.target as HTMLElement;
+    const id = target.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    setFocused(id !== undefined && vnodeById.has(id) && isFocusVisible(target) ? id : null);
   };
   const onBlur = (ev: React.FocusEvent) => {
     if (!rootRef.current?.contains(ev.relatedTarget as globalThis.Node | null)) setFocused(null);
   };
+
+  const release = useCallback((id: string) => {
+    setHover((prev) => (prev === id ? null : prev));
+    setFocused((prev) => (prev === id ? null : prev));
+  }, []);
 
   // The pointer wins over keyboard focus.
   const active = hover ?? focused;
@@ -375,35 +393,39 @@ function Inner({
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        fitView
-        minZoom={0.05}
-        onlyRenderVisibleElements={!renderAll}
-        onNodeClick={(_, n) => {
-          const node = (n.data as Partial<CardData>).node;
-          if (node?.kind === "more") return expandMore(node);
-          onSelect?.(node ?? null);
-        }}
-        onPaneClick={() => onSelect?.(null)}
-        onNodeMouseEnter={(_, n) => setHover(n.id)}
-        onNodeMouseLeave={() => setHover(null)}
-        onNodeDoubleClick={(_, n) => {
-          const node = (n.data as Partial<CardData>).node;
-          if (node && node.kind !== "more") onOpen?.(node);
-        }}
-        onKeyDown={onKeyDown}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background gap={24} color="var(--vw-dot)" />
-        {controls && <Controls showInteractive={false} />}
-        {minimap && <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="transparent" />}
-      </ReactFlow>
+      <ReleaseNodeContext.Provider value={release}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          fitView
+          minZoom={0.05}
+          onlyRenderVisibleElements={!renderAll}
+          onNodeClick={(_, n) => {
+            const node = (n.data as Partial<CardData>).node;
+            if (node?.kind === "more") return expandMore(node);
+            onSelect?.(node ?? null);
+          }}
+          onPaneClick={() => onSelect?.(null)}
+          onNodeMouseEnter={(_, n) => setHover(vnodeById.has(n.id) ? n.id : null)}
+          onNodeMouseLeave={() => setHover(null)}
+          onNodeDoubleClick={(_, n) => {
+            const node = (n.data as Partial<CardData>).node;
+            if (node && node.kind !== "more") onOpen?.(node);
+          }}
+          onKeyDown={onKeyDown}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background gap={24} color="var(--vw-dot)" />
+          {controls && <Controls showInteractive={false} />}
+          {minimap && (
+            <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="transparent" />
+          )}
+        </ReactFlow>
+      </ReleaseNodeContext.Provider>
     </div>
   );
 }

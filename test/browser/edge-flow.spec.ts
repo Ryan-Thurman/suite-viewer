@@ -76,3 +76,71 @@ test('edgeFlow "off" draws no flow', async ({ page }) => {
   await page.waitForTimeout(200);
   expect(await flows(page)).toEqual([]);
 });
+
+test("real Tab navigation drives the flow, a mouse click does not keep it", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  // Tab only, no .focus(): React Flow's edges are stops ahead of the cards.
+  for (const [id, count] of [
+    ["n0", 3],
+    ["n1", 4],
+  ] as const) {
+    const target = node(page, id);
+    for (let i = 0; i < 40 && !(await target.evaluate((el) => el === document.activeElement)); i++)
+      await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+    await expect.poll(async () => (await flows(page)).length).toBe(count);
+  }
+
+  await page.mouse.click(2, 2);
+  await expect.poll(async () => (await flows(page)).length).toBe(0);
+  await node(page, "n1").click();
+  await expect.poll(async () => (await flows(page)).length).toBe(4);
+  await page.mouse.move(2, 2);
+  await expect(node(page, "n1")).toBeFocused();
+  await expect.poll(async () => (await flows(page)).length).toBe(0);
+});
+
+test("a focused card that scrolls out of view stops the flow for good", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  await node(page, "n1").focus();
+  await expect.poll(async () => (await flows(page)).length).toBe(4);
+  // Zoom about a corner until n1 is unmounted, then back. The browser sends no blur for it.
+  await page.mouse.move(880, 20);
+  const wheel = async (delta: number) => {
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(300); // not settle(): no node may be left to wait for
+  };
+  await wheel(-300);
+  await expect(node(page, "n1")).toHaveCount(0);
+  await expect.poll(async () => (await flows(page)).length).toBe(0);
+  await wheel(300);
+  await page.mouse.move(2, 2);
+  await expect(node(page, "n1")).toHaveCount(1);
+  await expect.poll(async () => (await flows(page)).length).toBe(0);
+});
+
+test("the still flow leaves dashed and dotted edges recognizable", async ({ page }) => {
+  await page.goto("/?lines&flow=still");
+  await settle(page);
+  await node(page, "n1").hover();
+  await expect.poll(async () => (await flows(page)).length).toBe(4);
+  for (const id of ["e4", "e5"]) {
+    const [base, overlay] = await page
+      .locator(`.react-flow__edge[data-id="${id}"]`)
+      .evaluate((edge) =>
+        [".react-flow__edge-path", ".vw-edge-flow"].map((selector) => {
+          const style = getComputedStyle(edge.querySelector(selector)!);
+          return {
+            dash: style.strokeDasharray,
+            width: Number.parseFloat(style.strokeWidth),
+            opacity: Number(style.strokeOpacity),
+          };
+        }),
+      );
+    expect(base.dash).not.toBe("none");
+    expect(overlay.opacity).toBeLessThan(0.5);
+    expect(overlay.width).toBeGreaterThan(base.width);
+  }
+});

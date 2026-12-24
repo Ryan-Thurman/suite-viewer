@@ -1,11 +1,14 @@
 import { BaseEdge, type EdgeProps, EdgeText, getBezierPath } from "@xyflow/react";
-import { memo } from "react";
+import { type CSSProperties, memo } from "react";
 
 /** Direction of an edge relative to the focused node: it leaves the node or arrives at it. */
 export type EdgeFlow = "out" | "in";
 
 /** Edge type id `GraphCanvas` gives the one-hop edges of the hovered or focused node. */
 export const FLOW_EDGE_TYPE = "vw-flow";
+
+const cssLength = (width: CSSProperties["strokeWidth"] = 1) =>
+  typeof width === "number" ? `${width}px` : width;
 
 /**
  * The default bezier edge plus a second path on top that carries the flow. The overlay uses
@@ -57,7 +60,8 @@ export const FlowEdge = memo(function FlowEdge({
           fill="none"
           pathLength={1}
           className={`vw-edge-flow vw-edge-flow-${flow}`}
-          style={{ strokeWidth: style?.strokeWidth }}
+          // A variable, not stroke-width itself: the still variant widens the overlay in CSS.
+          style={{ "--vw-edge-flow-width": cssLength(style?.strokeWidth) } as CSSProperties}
           aria-hidden="true"
         />
       )}

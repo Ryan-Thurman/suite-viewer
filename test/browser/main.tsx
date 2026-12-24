@@ -4,7 +4,7 @@ import ElkWorker from "../../src/elk-worker?worker";
 import "../../src/styles.css";
 
 // Fixture page for the Playwright suite. Synthetic data only.
-// Query: ?theme=light|dark. `window.canvas` is the GraphCanvas ref handle.
+// Query: ?theme=light|dark, ?flow=animate|still|off (edgeFlow), ?lines (dashed and dotted edges). `window.canvas` is the GraphCanvas ref handle.
 declare global {
   interface Window {
     canvas: GraphCanvasHandle | null;
@@ -31,6 +31,11 @@ for (let i = 0; i < 24; i++) {
       tone: "bad",
     });
 }
+// n1 has e1 (incoming), e4 (dashed) and e5 (dotted).
+if (new URLSearchParams(location.search).has("lines")) {
+  edges[3].style = "dashed";
+  edges[4].style = "dotted";
+}
 const model: ViewModel = { version: 1, id: "fixture", title: "Fixture", nodes, edges };
 
 // Module-level so the props stay referentially stable.
@@ -38,6 +43,8 @@ const workerFactory = () => new ElkWorker();
 const colorOf = (tag: string) => (tag === "even" ? "var(--vw-tone-info)" : undefined);
 
 const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
+const flowParam = new URLSearchParams(location.search).get("flow");
+const edgeFlow = flowParam === "still" || flowParam === "off" ? flowParam : "animate";
 const stage = document.getElementById("stage")!;
 stage.dataset.theme = theme;
 stage.style.colorScheme = theme;
@@ -50,5 +57,6 @@ createRoot(stage).render(
     model={model}
     workerFactory={workerFactory}
     colorOf={colorOf}
+    edgeFlow={edgeFlow}
   />,
 );

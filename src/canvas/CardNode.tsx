@@ -2,9 +2,11 @@ import type { NodeProps } from "@xyflow/react";
 import type { CSSProperties } from "react";
 import { NodeHandles } from "./NodeHandles";
 import type { CardData } from "./toFlow";
+import { useReleaseOnUnmount } from "./useReleaseOnUnmount";
 
 /** Default node renderer: color bar, eyebrow, title, summary and a footer of metrics and status. */
-export function CardNode({ data, selected }: NodeProps) {
+export function CardNode({ id, data, selected }: NodeProps) {
+  useReleaseOnUnmount(id);
   const { node, color, vertical, handles } = data as CardData;
   const style = color ? ({ "--vw-node-accent": color } as CSSProperties) : undefined;
   return (

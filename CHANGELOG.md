@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Edge flow: the one-hop edges of the hovered or keyboard-focused card get a dash flowing from source to
+  target, in one color for outgoing edges (`--vw-edge-flow-out`) and one for incoming (`--vw-edge-flow-in`).
+  The overlay uses `pathLength=1`. New `GraphCanvas` prop `edgeFlow` (`"animate"` default, `"still"`,
+  `"off"`); still is a translucent halo, and `prefers-reduced-motion: reduce` always draws it still.
+  Keyboard focus (`:focus-visible`, not a mouse click) now also reveals edge
+  labels in `edgeLabels="hover"` mode.
+
 ## 0.3.0
 
 Lane sub-groups, ELK lane partitioning and an export fix. All additions are optional; 0.2.0 models

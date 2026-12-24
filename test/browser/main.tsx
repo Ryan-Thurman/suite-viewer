@@ -4,7 +4,7 @@ import ElkWorker from "../../src/elk-worker?worker";
 import "../../src/styles.css";
 
 // Fixture page for the Playwright suite. Synthetic data only.
-// Query: ?theme=light|dark, ?flow=animate|still|off (edgeFlow), ?lines (dashed and dotted edges). `window.canvas` is the GraphCanvas ref handle.
+// Query: ?theme=light|dark, ?flow=animate|still|off (edgeFlow), ?lines (dashed and dotted edges), ?journey (route n0, n1, n4). `window.canvas` is the GraphCanvas ref handle.
 declare global {
   interface Window {
     canvas: GraphCanvasHandle | null;
@@ -39,6 +39,8 @@ if (new URLSearchParams(location.search).has("lines")) {
 const model: ViewModel = { version: 1, id: "fixture", title: "Fixture", nodes, edges };
 
 // Module-level so the props stay referentially stable.
+const route = { steps: [{ node: "n0" }, { node: "n1" }, { node: "n4" }] };
+const journey = new URLSearchParams(location.search).has("journey") ? route : undefined;
 const workerFactory = () => new ElkWorker();
 const colorOf = (tag: string) => (tag === "even" ? "var(--vw-tone-info)" : undefined);
 
@@ -58,5 +60,6 @@ createRoot(stage).render(
     workerFactory={workerFactory}
     colorOf={colorOf}
     edgeFlow={edgeFlow}
+    journey={journey}
   />,
 );

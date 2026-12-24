@@ -95,6 +95,7 @@ overlay path uses `pathLength=1`, so the dash (`--vw-edge-flow-dash`, `--vw-edge
 `--vw-edge-flow-period` matched (the period is one dash plus one gap), or the motion jumps each cycle.
 Keyboard focus means `:focus-visible`, so a mouse click alone does not keep the flow on. Frames and lanes
 do not take the flow from a focused card. Nothing animates while no card has hover or keyboard focus.
+Edges on the route of a [journey](#route-journey) take no flow, so the route stays readable.
 
 ```tsx
 <GraphCanvas model={model} edgeFlow="still" />; // "animate" (default) | "still" | "off"
@@ -147,13 +148,14 @@ const journey = useMemo(() => findRoute(model, "web", "mail"), [model]);
 While a journey is set, its nodes and edges get `vw-journey`. Steps up to the active one also get
 `vw-journey-visited`, and the active node and the edge into it get `vw-journey-active`. The active node also has
 `aria-current="step"`. Everything else is dimmed, unless `highlightIds` is set; then `highlightIds` decides the
-dimming. The view pans to the active step. A step whose node is hidden in a "+N more" node or a collapsed frame
+dimming. The view pans to the active step (without animation under `prefers-reduced-motion: reduce`). A step whose node is hidden in a "+N more" node or a collapsed frame
 is shown on that node. When a step has no `edge`, `resolveJourneyEdges` picks the first edge between the two
 nodes, in either direction.
 
 A panel at the top of the canvas has previous, play/pause and next buttons and shows the step label (its
 `label`, else the node title) and its `detail`. Turn the panel off with `journeyControls={false}`, and set the
-play speed with `journeyInterval` (ms per step, default 1500). The step is uncontrolled and resets to 0 when the
+play speed with `journeyInterval` (ms per step, default 1500). At the first and last step, previous and next
+get `aria-disabled` and do nothing, so they keep keyboard focus. The step is uncontrolled and resets to 0 when the
 `journey` object changes, so memoize it. To control it, pass `journeyStep` and `onJourneyStep`. Colors come from
 `--vw-journey`, `--vw-journey-active` and `--vw-journey-edge-width`. Changing the journey or the step does not
 re-run the layout.

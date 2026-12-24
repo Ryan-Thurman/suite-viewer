@@ -43,6 +43,15 @@ describe("focusEdges", () => {
     expect(out.get("bc")).toBe(edges[2]);
   });
 
+  it("leaves journey route edges without flow, their label still revealed", () => {
+    const route = { ...edges[0], className: "vw-edge vw-journey vw-journey-visited" };
+    const out = byId(focusEdges([route, edges[1]], "a", { edgeLabels: "hover" }));
+    expect(out.get("ab")?.type).toBeUndefined();
+    expect(out.get("ab")?.label).toBe("ab");
+    expect(out.get("ab")?.className).toBe(route.className);
+    expect(out.get("ca")?.type).toBe(FLOW_EDGE_TYPE);
+  });
+
   it('"still" keeps the flow edge (CSS stops the motion); "off" only reveals labels', () => {
     expect(byId(focusEdges(edges, "a", { edgeFlow: "still" })).get("ab")?.type).toBe(
       FLOW_EDGE_TYPE,

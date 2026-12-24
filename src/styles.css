@@ -192,13 +192,12 @@
   outline-offset: 3px;
   border-radius: var(--vw-radius);
 }
+/* The active step already has a solid ring, so keyboard focus on it draws a double one. */
+.vw-root .react-flow__node.vw-journey-active:focus-visible {
+  outline: 6px double var(--vw-focus-ring, var(--vw-accent));
+}
 .vw-root .react-flow__edge.vw-journey .react-flow__edge-path {
   stroke-dasharray: var(--vw-edge-dash);
-}
-.vw-root .react-flow__edge.vw-journey-visited .react-flow__edge-path {
-  stroke: var(--vw-journey) !important;
-  stroke-width: var(--vw-journey-edge-width) !important;
-  stroke-dasharray: none;
 }
 .vw-journey-panel {
   display: flex;
@@ -224,7 +223,7 @@
   color: var(--vw-text);
   cursor: pointer;
 }
-.vw-journey-panel button:disabled {
+.vw-journey-panel button[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -331,6 +330,12 @@
 .vw-root .react-flow__edge.vw-edge-dotted .react-flow__edge-path {
   stroke-dasharray: var(--vw-edge-dot);
   stroke-linecap: round;
+}
+/* After the edge styles: a visited route edge is solid even when the edge is dashed or dotted. */
+.vw-root .react-flow__edge.vw-journey-visited .react-flow__edge-path {
+  stroke: var(--vw-journey) !important;
+  stroke-width: var(--vw-journey-edge-width) !important;
+  stroke-dasharray: none;
 }
 .vw-root .react-flow__edge-textbg {
   fill: var(--vw-edge-label-bg);

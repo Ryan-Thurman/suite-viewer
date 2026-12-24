@@ -85,7 +85,8 @@ export interface GraphCanvasProps {
    * A route or flow to walk through (`findRoute`, or steps from your own data). Its nodes and edges
    * get `vw-journey` classes, the rest is dimmed (unless `highlightIds` is set), and the view pans to
    * the active step. A step whose node is hidden in a "+N more" node or a collapsed frame shows on
-   * that node. Changing it does not re-run the layout.
+   * that node. Changing it does not re-run the layout. Memoize it: a new object resets the step to 0
+   * and stops playback.
    */
   journey?: Journey;
   /** Active step index (controlled). Without it the canvas keeps its own, reset to 0 per journey. */
@@ -103,7 +104,8 @@ export interface GraphCanvasProps {
    * from source to target, in one color for edges leaving the node and another for edges arriving
    * at it. "still": the same colors as translucent halos without motion. "off": no flow. Motion
    * runs only while a node has hover or keyboard focus (`:focus-visible`), and
-   * `prefers-reduced-motion: reduce` always shows the still variant.
+   * `prefers-reduced-motion: reduce` always shows the still variant. Edges on the route of a
+   * `journey` take no flow.
    */
   edgeFlow?: "animate" | "still" | "off";
   minimap?: boolean;
@@ -295,15 +297,20 @@ function Inner({
     setOwnStep(0);
     setPlaying(false);
   }
+  // In a ref so that an inline callback does not restart the autoplay timer on every parent render.
+  const stepListener = useRef(onJourneyStep);
+  useEffect(() => {
+    stepListener.current = onJourneyStep;
+  });
   const stepCount = journey?.steps.length ?? 0;
   const step = Math.max(0, Math.min(stepCount - 1, journeyStep ?? ownStep));
   const goTo = useCallback(
     (index: number) => {
       const next = Math.max(0, Math.min(stepCount - 1, index));
       setOwnStep(next);
-      onJourneyStep?.(next);
+      stepListener.current?.(next);
     },
-    [stepCount, onJourneyStep],
+    [stepCount],
   );
   useEffect(() => {
     if (!playing) return;
@@ -393,10 +400,11 @@ function Inner({
       y += parent.position.y;
       p = parent.parentId;
     }
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     void setCenter(
       x + (target.width ?? target.initialWidth ?? 0) / 2,
       y + (target.height ?? target.initialHeight ?? 0) / 2,
-      { zoom: getZoom(), duration: 300 },
+      { zoom: getZoom(), duration: still ? 0 : 300 },
     );
   }, [journey, step, activeId, flow.nodes, setCenter, getZoom]);
   // Focusable nodes in Tab order, and their view-model nodes by id.
@@ -504,6 +512,11 @@ function Inner({
     return getComputedStyle(el).getPropertyValue(`--vw-tone-${tone}`).trim() || "#999";
   }, []);
 
+  // A live region announces changes, not what it mounts with: it mounts empty, ahead of any journey.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const shown = mounted && stepCount > 0 ? journey : undefined;
+
   return (
     <div
       className="vw-root"
@@ -543,47 +556,58 @@ function Inner({
           {minimap && (
             <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="transparent" />
           )}
-          {journey && journeyControls && stepCount > 0 && (
-            <Panel position="top-center" className="vw-journey-panel">
-              <button
-                type="button"
-                aria-label="Previous step"
-                disabled={step === 0}
-                onClick={() => {
-                  setPlaying(false);
-                  goTo(step - 1);
-                }}
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label={playing ? "Pause" : "Play"}
-                onClick={() => {
-                  if (!playing && step >= stepCount - 1) goTo(0);
-                  setPlaying(!playing);
-                }}
-              >
-                {playing ? "❚❚" : "▶"}
-              </button>
-              <button
-                type="button"
-                aria-label="Next step"
-                disabled={step >= stepCount - 1}
-                onClick={() => {
-                  setPlaying(false);
-                  goTo(step + 1);
-                }}
-              >
-                ›
-              </button>
-              <span className="vw-journey-step" aria-live="polite">
-                <span className="vw-journey-count">
-                  {step + 1} / {stepCount}
-                </span>{" "}
-                {journeyLabel(journey, step, model)}
-                {journey.steps[step]?.detail && (
-                  <span className="vw-journey-detail">{journey.steps[step].detail}</span>
+          {journeyControls && (
+            <Panel position="top-center" className={shown ? "vw-journey-panel" : undefined}>
+              {shown && (
+                <>
+                  {/* aria-disabled, not disabled: a disabled button drops keyboard focus. */}
+                  <button
+                    type="button"
+                    aria-label="Previous step"
+                    aria-disabled={step === 0}
+                    onClick={() => {
+                      if (step === 0) return;
+                      setPlaying(false);
+                      goTo(step - 1);
+                    }}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={playing ? "Pause" : "Play"}
+                    onClick={() => {
+                      if (!playing && step >= stepCount - 1) goTo(0);
+                      setPlaying(!playing);
+                    }}
+                  >
+                    {playing ? "❚❚" : "▶"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next step"
+                    aria-disabled={step >= stepCount - 1}
+                    onClick={() => {
+                      if (step >= stepCount - 1) return;
+                      setPlaying(false);
+                      goTo(step + 1);
+                    }}
+                  >
+                    ›
+                  </button>
+                </>
+              )}
+              <span className="vw-journey-step" aria-live="polite" aria-atomic="true">
+                {shown && (
+                  <>
+                    <span className="vw-journey-count">
+                      {step + 1} / {stepCount}
+                    </span>{" "}
+                    {journeyLabel(shown, step, model)}
+                    {shown.steps[step]?.detail && (
+                      <span className="vw-journey-detail">{shown.steps[step].detail}</span>
+                    )}
+                  </>
                 )}
               </span>
             </Panel>

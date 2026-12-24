@@ -1,10 +1,25 @@
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Edge, Node } from "@xyflow/react";
+import { useMemo } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Journey } from "../model/journey";
 import type { ViewModel } from "../model/types";
 import { GraphCanvas } from "./GraphCanvas";
 import { applyOverlay } from "./overlay";
+
+// Records the canvas's pans; everything else of React Flow is real.
+const setCenter = vi.hoisted(() => vi.fn());
+vi.mock("@xyflow/react", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@xyflow/react")>();
+  return {
+    ...real,
+    useReactFlow: () => {
+      const rf = real.useReactFlow();
+      return useMemo(() => ({ ...rf, setCenter }), [rf]);
+    },
+  };
+});
 
 beforeAll(() => {
   class RO {
@@ -23,6 +38,8 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  setCenter.mockClear();
 });
 
 const n = (id: string): Node => ({
@@ -121,7 +138,7 @@ describe("GraphCanvas journey", () => {
     expect(getByText("start.ts:1")).not.toBeNull();
     expect(container.querySelector(".vw-journey-step")?.textContent).toContain("1 / 3");
     expect(container.querySelector(".vw-journey-step")?.textContent).toContain("Alpha");
-    expect((getByLabelText("Previous step") as HTMLButtonElement).disabled).toBe(true);
+    expect(getByLabelText("Previous step").getAttribute("aria-disabled")).toBe("true");
 
     fireEvent.click(getByLabelText("Next step"));
     await waitFor(() => expect(nodeEl(container, "b")?.className).toContain("vw-journey-active"));
@@ -134,7 +151,7 @@ describe("GraphCanvas journey", () => {
       expect(nodeEl(container, "more")?.className).toContain("vw-journey-active"),
     );
     expect(container.querySelector(".vw-journey-step")?.textContent).toContain("Gamma");
-    expect((getByLabelText("Next step") as HTMLButtonElement).disabled).toBe(true);
+    expect(getByLabelText("Next step").getAttribute("aria-disabled")).toBe("true");
     expect(steps).toEqual([1, 2]);
   });
 
@@ -162,5 +179,140 @@ describe("GraphCanvas journey", () => {
     await waitFor(() => expect(nodeEl(container, "a")).not.toBeNull());
     expect(container.querySelector(".vw-journey")).toBeNull();
     expect(container.querySelector(".vw-journey-panel")).toBeNull();
+  });
+
+  const region = (root: HTMLElement) => root.querySelector<HTMLElement>(".vw-journey-step");
+  const active = (root: HTMLElement, id: string) =>
+    waitFor(() => expect(nodeEl(root, id)?.className).toContain("vw-journey-active"));
+  const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+
+  it("keeps playing while the parent re-renders with a new onJourneyStep each time", async () => {
+    const steps: number[] = [];
+    const inline = () => wrap({ journeyInterval: 100, onJourneyStep: (i) => steps.push(i) });
+    const { container, getByLabelText, rerender } = render(inline());
+    await active(container, "a");
+    fireEvent.click(getByLabelText("Play"));
+    for (let i = 0; i < 10; i++) {
+      await sleep(40);
+      rerender(inline());
+    }
+    expect(steps.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the end buttons focusable and makes them do nothing", async () => {
+    const steps: number[] = [];
+    const { container, getByLabelText } = render(wrap({ onJourneyStep: (i) => steps.push(i) }));
+    await active(container, "a");
+    const previous = getByLabelText("Previous step") as HTMLButtonElement;
+    const next = getByLabelText("Next step") as HTMLButtonElement;
+    fireEvent.click(previous);
+    expect(steps).toEqual([]);
+    next.focus();
+    fireEvent.click(next);
+    fireEvent.click(next);
+    fireEvent.click(next);
+    expect(steps).toEqual([1, 2]);
+    expect([previous.disabled, next.disabled]).toEqual([false, false]);
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("has an atomic live region that exists before its first step", async () => {
+    const server = document.createElement("div");
+    server.innerHTML = renderToStaticMarkup(wrap());
+    expect(region(server)?.textContent).toBe("");
+
+    const { container, rerender } = render(wrap({ journey: undefined }));
+    const before = region(container);
+    expect(before?.getAttribute("aria-live")).toBe("polite");
+    expect(before?.getAttribute("aria-atomic")).toBe("true");
+    expect(before?.textContent).toBe("");
+    rerender(wrap());
+    await waitFor(() => expect(before?.textContent).toContain("Alpha"));
+    expect(region(container)).toBe(before);
+  });
+
+  it("pans to each step, with no animation under prefers-reduced-motion", async () => {
+    const durations = () => setCenter.mock.calls.map((c) => c[2].duration);
+    const first = render(wrap());
+    await waitFor(() => expect(durations()).toEqual([300]));
+    fireEvent.click(first.getByLabelText("Next step"));
+    await waitFor(() => expect(durations()).toEqual([300, 300]));
+    // The band layout puts b after a, so the pan moved.
+    expect(setCenter.mock.calls[1].slice(0, 2)).not.toEqual(setCenter.mock.calls[0].slice(0, 2));
+    cleanup();
+    setCenter.mockClear();
+
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+    }));
+    const second = render(wrap({ journeyInterval: 10 }));
+    await waitFor(() => expect(durations()).toEqual([0]));
+    fireEvent.click(second.getByLabelText("Play"));
+    await waitFor(() => expect(durations()).toEqual([0, 0, 0]));
+  });
+
+  it("starts a new journey at its first step, stopped", async () => {
+    const { container, getByLabelText, rerender } = render(wrap({ journeyInterval: 5000 }));
+    await active(container, "a");
+    fireEvent.click(getByLabelText("Next step"));
+    fireEvent.click(getByLabelText("Play"));
+    await active(container, "b");
+    rerender(wrap({ journeyInterval: 5000, journey: { steps: [...journey.steps] } }));
+    await active(container, "a");
+    expect(region(container)?.textContent).toContain("1 / 3");
+    expect(getByLabelText("Play")).not.toBeNull();
+  });
+
+  it("pauses, and replays from the start once at the end", async () => {
+    const steps: number[] = [];
+    const { container, getByLabelText } = render(
+      wrap({ journeyInterval: 30, onJourneyStep: (i) => steps.push(i) }),
+    );
+    await active(container, "a");
+    fireEvent.click(getByLabelText("Play"));
+    fireEvent.click(getByLabelText("Pause"));
+    await sleep(90);
+    expect(steps).toEqual([]);
+    fireEvent.click(getByLabelText("Play"));
+    await waitFor(() => expect(steps).toEqual([1, 2]));
+    await waitFor(() => expect(getByLabelText("Play")).not.toBeNull());
+    fireEvent.click(getByLabelText("Play"));
+    await waitFor(() => expect(steps).toEqual([1, 2, 0, 1, 2]));
+  });
+
+  it("shows a step inside a collapsed frame on the frame", async () => {
+    const framed: ViewModel = {
+      version: 1,
+      id: "f",
+      nodes: [
+        { id: "a", kind: "x", title: "Alpha" },
+        { id: "g", kind: "group", title: "Group", collapsed: true },
+        { id: "b", kind: "x", title: "Beta", parent: "g" },
+      ],
+      edges: [],
+    };
+    const { container } = render(
+      wrap({ model: framed, journey: { steps: [{ node: "b" }, { node: "a" }] } }),
+    );
+    await active(container, "g");
+    expect(nodeEl(container, "g")?.getAttribute("aria-current")).toBe("step");
+    expect(region(container)?.textContent).toContain("Beta");
+  });
+
+  it("survives a model change that removes the active node", async () => {
+    // No step labels, so the panel has to fall back from the missing title to the node id.
+    const unlabeled = { steps: [{ node: "a" }, { node: "b" }, { node: "c" }] };
+    const { container, getByLabelText, rerender } = render(wrap({ journey: unlabeled }));
+    await active(container, "a");
+    fireEvent.click(getByLabelText("Next step"));
+    await active(container, "b");
+    const without = { ...model, nodes: model.nodes.filter((x) => x.id !== "b"), edges: [] };
+    rerender(wrap({ model: without, journey: unlabeled }));
+    await waitFor(() => expect(nodeEl(container, "b")).toBeNull());
+    expect(container.querySelector(".vw-journey-active")).toBeNull();
+    expect(container.querySelector("[aria-current]")).toBeNull();
+    expect(region(container)?.textContent).toContain("2 / 3 b");
+    fireEvent.click(getByLabelText("Next step"));
+    await active(container, "more");
   });
 });

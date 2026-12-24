@@ -25,17 +25,21 @@ import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
 import { type Journey, resolveJourneyEdges } from "../model/journey";
 import { applyMoreNodes } from "../model/more";
-import type { Rect, VEdge, ViewModel, VNode } from "../model/types";
+import type { Rect, ViewModel, VNode } from "../model/types";
 import { CardNode } from "./CardNode";
 import { type ExportOptions, toPng, toSvg } from "./export";
+import { FLOW_EDGE_TYPE, FlowEdge } from "./FlowEdge";
 import { FrameNode } from "./FrameNode";
+import { focusEdges } from "./focusEdges";
 import { LaneNode } from "./LaneNode";
 import { MoreNode } from "./MoreNode";
 import { applyOverlay, type JourneyOverlay, type OverlayOptions } from "./overlay";
 import { isFocusableNode, sortForTabOrder } from "./tabOrder";
-import { type CardData, modelToFlow, resolveEdgeLabel, type ToFlowOptions } from "./toFlow";
+import { type CardData, modelToFlow, type ToFlowOptions } from "./toFlow";
+import { ReleaseNodeContext } from "./useReleaseOnUnmount";
 
 const nodeTypes = { card: CardNode, frame: FrameNode, lane: LaneNode, more: MoreNode };
+const edgeTypes = { [FLOW_EDGE_TYPE]: FlowEdge };
 
 /** Key events from these elements belong to the element, not to the surrounding node. */
 const INTERACTIVE = "button, a[href], input, select, textarea, [contenteditable]";
@@ -94,6 +98,14 @@ export interface GraphCanvasProps {
   journeyInterval?: number;
   colorOf?: ToFlowOptions["colorOf"];
   edgeLabels?: ToFlowOptions["edgeLabels"];
+  /**
+   * The one-hop edges of the hovered or keyboard-focused node. "animate" (default): a dash flows
+   * from source to target, in one color for edges leaving the node and another for edges arriving
+   * at it. "still": the same colors as translucent halos without motion. "off": no flow. Motion
+   * runs only while a node has hover or keyboard focus (`:focus-visible`), and
+   * `prefers-reduced-motion: reduce` always shows the still variant.
+   */
+  edgeFlow?: "animate" | "still" | "off";
   minimap?: boolean;
   controls?: boolean;
   className?: string;
@@ -112,6 +124,15 @@ export interface GraphCanvasHandle {
   toPng(options?: Omit<ExportOptions, "bounds">): Promise<string>;
   /** Fits the whole diagram into the view. */
   fitView(): void;
+}
+
+/** Mouse clicks focus a node too; only keyboard focus counts. Engines without the selector count all. */
+export function isFocusVisible(el: Element): boolean {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return true;
+  }
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -158,6 +179,7 @@ function Inner({
   journeyInterval = 1500,
   colorOf,
   edgeLabels = "hover",
+  edgeFlow = "animate",
   minimap = true,
   controls = true,
 }: Omit<GraphCanvasProps, "ref"> & { handleRef?: Ref<GraphCanvasHandle> }) {
@@ -167,6 +189,7 @@ function Inner({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [flow, setFlow] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [hover, setHover] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
   const [renderAll, setRenderAll] = useState(false);
   const renderAllCount = useRef(0); // overlapping diagram exports share one render-all window
   const rootRef = useRef<HTMLDivElement>(null);
@@ -448,15 +471,27 @@ function Inner({
     else if (vnode) onOpen?.(vnode);
   };
 
+  // Keyboard focus on a card counts like hover: it reveals labels and drives the edge flow.
+  // Only Tab stops take either, so a frame or lane under the pointer does not hide the focused card.
+  const onFocus = (ev: React.FocusEvent) => {
+    const target = ev.target as HTMLElement;
+    const id = target.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    setFocused(id !== undefined && vnodeById.has(id) && isFocusVisible(target) ? id : null);
+  };
+  const onBlur = (ev: React.FocusEvent) => {
+    if (!rootRef.current?.contains(ev.relatedTarget as globalThis.Node | null)) setFocused(null);
+  };
+
+  const release = useCallback((id: string) => {
+    setHover((prev) => (prev === id ? null : prev));
+    setFocused((prev) => (prev === id ? null : prev));
+  }, []);
+
+  // The pointer wins over keyboard focus.
+  const active = hover ?? focused;
   const edges = useMemo(
-    () =>
-      overlaid.edges.map((e) => {
-        const edge = (e.data as { edge?: VEdge } | undefined)?.edge;
-        return edge && hover && (e.source === hover || e.target === hover)
-          ? { ...e, label: resolveEdgeLabel(edge, edgeLabels, true) }
-          : e;
-      }),
-    [overlaid.edges, edgeLabels, hover],
+    () => focusEdges(overlaid.edges, active, { edgeLabels, edgeFlow }),
+    [overlaid.edges, edgeLabels, edgeFlow, active],
   );
 
   // MiniMap fills do not resolve CSS variables reliably: read the live value once.
@@ -470,80 +505,91 @@ function Inner({
   }, []);
 
   return (
-    <div className="vw-root" ref={rootRef}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        fitView
-        minZoom={0.05}
-        onlyRenderVisibleElements={!renderAll}
-        onNodeClick={(_, n) => {
-          const node = (n.data as Partial<CardData>).node;
-          if (node?.kind === "more") return expandMore(node);
-          onSelect?.(node ?? null);
-        }}
-        onPaneClick={() => onSelect?.(null)}
-        onNodeMouseEnter={(_, n) => setHover(n.id)}
-        onNodeMouseLeave={() => setHover(null)}
-        onNodeDoubleClick={(_, n) => {
-          const node = (n.data as Partial<CardData>).node;
-          if (node && node.kind !== "more") onOpen?.(node);
-        }}
-        onKeyDown={onKeyDown}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background gap={24} color="var(--vw-dot)" />
-        {controls && <Controls showInteractive={false} />}
-        {minimap && <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="transparent" />}
-        {journey && journeyControls && stepCount > 0 && (
-          <Panel position="top-center" className="vw-journey-panel">
-            <button
-              type="button"
-              aria-label="Previous step"
-              disabled={step === 0}
-              onClick={() => {
-                setPlaying(false);
-                goTo(step - 1);
-              }}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              aria-label={playing ? "Pause" : "Play"}
-              onClick={() => {
-                if (!playing && step >= stepCount - 1) goTo(0);
-                setPlaying(!playing);
-              }}
-            >
-              {playing ? "❚❚" : "▶"}
-            </button>
-            <button
-              type="button"
-              aria-label="Next step"
-              disabled={step >= stepCount - 1}
-              onClick={() => {
-                setPlaying(false);
-                goTo(step + 1);
-              }}
-            >
-              ›
-            </button>
-            <span className="vw-journey-step" aria-live="polite">
-              <span className="vw-journey-count">
-                {step + 1} / {stepCount}
-              </span>{" "}
-              {journeyLabel(journey, step, model)}
-              {journey.steps[step]?.detail && (
-                <span className="vw-journey-detail">{journey.steps[step].detail}</span>
-              )}
-            </span>
-          </Panel>
-        )}
-      </ReactFlow>
+    <div
+      className="vw-root"
+      ref={rootRef}
+      data-edge-flow={edgeFlow}
+      onFocus={onFocus}
+      onBlur={onBlur}
+    >
+      <ReleaseNodeContext.Provider value={release}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          fitView
+          minZoom={0.05}
+          onlyRenderVisibleElements={!renderAll}
+          onNodeClick={(_, n) => {
+            const node = (n.data as Partial<CardData>).node;
+            if (node?.kind === "more") return expandMore(node);
+            onSelect?.(node ?? null);
+          }}
+          onPaneClick={() => onSelect?.(null)}
+          onNodeMouseEnter={(_, n) => setHover(vnodeById.has(n.id) ? n.id : null)}
+          onNodeMouseLeave={() => setHover(null)}
+          onNodeDoubleClick={(_, n) => {
+            const node = (n.data as Partial<CardData>).node;
+            if (node && node.kind !== "more") onOpen?.(node);
+          }}
+          onKeyDown={onKeyDown}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background gap={24} color="var(--vw-dot)" />
+          {controls && <Controls showInteractive={false} />}
+          {minimap && (
+            <MiniMap pannable zoomable nodeColor={minimapColor} maskColor="transparent" />
+          )}
+          {journey && journeyControls && stepCount > 0 && (
+            <Panel position="top-center" className="vw-journey-panel">
+              <button
+                type="button"
+                aria-label="Previous step"
+                disabled={step === 0}
+                onClick={() => {
+                  setPlaying(false);
+                  goTo(step - 1);
+                }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                aria-label={playing ? "Pause" : "Play"}
+                onClick={() => {
+                  if (!playing && step >= stepCount - 1) goTo(0);
+                  setPlaying(!playing);
+                }}
+              >
+                {playing ? "❚❚" : "▶"}
+              </button>
+              <button
+                type="button"
+                aria-label="Next step"
+                disabled={step >= stepCount - 1}
+                onClick={() => {
+                  setPlaying(false);
+                  goTo(step + 1);
+                }}
+              >
+                ›
+              </button>
+              <span className="vw-journey-step" aria-live="polite">
+                <span className="vw-journey-count">
+                  {step + 1} / {stepCount}
+                </span>{" "}
+                {journeyLabel(journey, step, model)}
+                {journey.steps[step]?.detail && (
+                  <span className="vw-journey-detail">{journey.steps[step].detail}</span>
+                )}
+              </span>
+            </Panel>
+          )}
+        </ReactFlow>
+      </ReleaseNodeContext.Provider>
     </div>
   );
 }

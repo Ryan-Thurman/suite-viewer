@@ -7,6 +7,12 @@
   and `journeyInterval`. They mark the route with `vw-journey*` classes, dim the rest, pan to the active step
   and show a step panel with previous, play and next. `applyOverlay` takes a `journey` (`JourneyOverlay`). New
   theme tokens `--vw-journey`, `--vw-journey-active` and `--vw-journey-edge-width`. The demo has a route picker.
+- Edge flow: the one-hop edges of the hovered or keyboard-focused card get a dash flowing from source to
+  target, in one color for outgoing edges (`--vw-edge-flow-out`) and one for incoming (`--vw-edge-flow-in`).
+  The overlay uses `pathLength=1`. New `GraphCanvas` prop `edgeFlow` (`"animate"` default, `"still"`,
+  `"off"`); still is a translucent halo, and `prefers-reduced-motion: reduce` always draws it still.
+  Keyboard focus (`:focus-visible`, not a mouse click) now also reveals edge
+  labels in `edgeLabels="hover"` mode.
 
 ## 0.3.0
 

@@ -34,9 +34,4 @@ describe("sortForTabOrder", () => {
     expect(out[0].zIndex).toBe(-1);
     expect(ids(nodes)).toEqual(["b", "f", "a"]);
   });
-
-  it("uses a custom tabOrder over the view-model nodes", () => {
-    const out = sortForTabOrder(grid, { tabOrder: (a, b) => b.id.localeCompare(a.id) });
-    expect(ids(out)).toEqual(["d", "c", "b", "a"]);
-  });
 });

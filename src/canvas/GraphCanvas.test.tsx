@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { MarkerType } from "@xyflow/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { syntheticModel } from "../../test/fixture";
 import { laneLayout } from "../layout/lane";
 import type { LayoutResult } from "../layout/types";
 import type { ViewModel } from "../model/types";

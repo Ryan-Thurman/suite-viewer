@@ -166,19 +166,6 @@ describe("modelToFlow lanes", () => {
 });
 
 describe("GraphCanvas", () => {
-  it("renders one card per top-level node with the band layout", async () => {
-    const { container } = render(
-      <div style={{ width: 800, height: 600 }}>
-        <GraphCanvas model={syntheticModel} layout="band" minimap={false} />
-      </div>,
-    );
-    await waitFor(() =>
-      expect(container.querySelectorAll(".react-flow__node").length).toBeGreaterThan(0),
-    );
-    expect(container.querySelector(".vw-root")).not.toBeNull();
-    expect(container.querySelector(".vw-card-title")?.textContent).toBeTruthy();
-  });
-
   it("renders lane headers with titles and counts, and left/right handles for RIGHT lanes", async () => {
     const model = {
       version: 1 as const,

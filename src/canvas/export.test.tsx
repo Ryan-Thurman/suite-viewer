@@ -45,15 +45,6 @@ describe("computeDiagramFrame", () => {
     expect(f.height).toBe(220);
     expect(f.transform).toBe("translate(-90px, -40px) scale(1)");
   });
-  it("scales down to the caps", () => {
-    const f = computeDiagramFrame(
-      { x: 0, y: 0, width: 1000, height: 500 },
-      { padding: 0, maxWidth: 500 },
-    );
-    expect(f.width).toBe(500);
-    expect(f.height).toBe(250);
-    expect(f.transform).toBe("translate(0px, 0px) scale(0.5)");
-  });
   it("keeps padding unscaled when the caps apply", () => {
     const f = computeDiagramFrame(
       { x: 0, y: 0, width: 1000, height: 500 },

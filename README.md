@@ -8,7 +8,7 @@ A small TypeScript library for drawing architecture and dependency diagrams:
 - a React Flow **`<GraphCanvas>`** with a CSS-variable theme.
 
 Status: 0.3.0, pre-release. The API can still change. The main branch also has the changes under
-"Unreleased" in `CHANGELOG.md`.
+"Unreleased" in `CHANGELOG.md`. No new features are planned at the moment (as of 2026-12-30).
 
 ## Install
 

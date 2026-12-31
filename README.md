@@ -7,7 +7,8 @@ A small TypeScript library for drawing architecture and dependency diagrams:
 - Apache-2.0 **helpers** ported from uigraph (level of detail, collapsed frames, edge offsets, auto layout),
 - a React Flow **`<GraphCanvas>`** with a CSS-variable theme.
 
-Status: 0.3.0, pre-release. The API can still change.
+Status: 0.3.0, pre-release. The API can still change. The main branch also has the changes under
+"Unreleased" in `CHANGELOG.md`.
 
 ## Install
 
@@ -305,7 +306,8 @@ so a missing secret fails the run. Pull requests from forks have no secrets and 
 
 ## Development
 
-`pnpm check` runs everything. Scripts: `build`, `test`, `test:browser`, `lint`, `typecheck`, `guard`, `dev`.
+`pnpm check` runs lint, typecheck, the unit tests, the guard with its tests, and the build. It does not run
+the browser tests: use `pnpm test:browser`. Scripts: `build`, `test`, `test:browser`, `lint`, `typecheck`, `guard`, `dev`.
 
 ## License
 
